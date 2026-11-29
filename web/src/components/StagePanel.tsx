@@ -101,6 +101,8 @@ function whereRows(r: Release, st: Stage, svc?: Service): Row[] {
       push("Repository", r.source_repository ?? svc?.repository);
       push("Branch", svc?.branch);
       push("Commit", r.source_sha, true);
+      push("Message", r.source_subject);
+      push("Author", r.source_author);
       push("Evidence", "workflow_run webhook");
       break;
     case "build":

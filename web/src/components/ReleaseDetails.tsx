@@ -23,6 +23,13 @@ export function ReleaseDetails({ release: r }: { release: Release }) {
             href={r.source_repository && r.source_sha ? `https://github.com/${r.source_repository}/commit/${r.source_sha}` : undefined}
             awaiting="awaiting workflow run"
           />
+          {/* Runs stored before the head commit was kept have no subject. */}
+          {r.source_subject || !r.source_sha ? (
+            <>
+              <Field k="Commit" v={r.source_subject} awaiting="awaiting workflow run" />
+              <Field k="Author" v={r.source_author} awaiting="awaiting workflow run" />
+            </>
+          ) : null}
           <Field k="Artifact" v={r.artifact} mono awaiting="awaiting release.published" />
           <Field k="Digest" v={r.artifact_digest ? shortDigest(r.artifact_digest) : undefined} mono copy={r.artifact_digest} awaiting="awaiting release.published" />
         </>

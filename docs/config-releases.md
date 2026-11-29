@@ -11,7 +11,9 @@ application release never changes. See the plan, section 8.7.
 
 Argo CD's notifications include the synced commit's message and author
 (`repo.GetCommitMetadata`, see [`ingestion.md`](ingestion.md)). Only the
-subject line, the `Release-Id:` trailer and the author are kept.
+subject line, the `Release-Id:` trailer and the author are kept. A pull
+request's merge commit keeps the pull request's title as its subject, as for
+application releases.
 
 When a sync notification arrives for a service's own Application:
 

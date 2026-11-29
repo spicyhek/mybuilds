@@ -46,6 +46,17 @@ Only runs of the workflow named in the service map, triggered by a push to
 its branch, become releases. Jobs are linked to their release by run ID.
 Runner names and IDs, log URLs and HTML URLs are dropped before storage.
 
+From a run's `head_commit`, only the message's subject line and the author's
+name are kept, as `commit_subject` and `commit_author`. For a pull request's
+merge commit ("Merge pull request #18 from owner/branch"), the subject is the
+pull request's title from the message body instead, written as GitHub writes
+a squash merge: "Version numbering and changelog (#18)". The release shows
+them as its `source_subject` and `source_author`, the way a config release
+shows its GitOps commit ([`config-releases.md`](config-releases.md)). The
+rest of the message, email addresses and the committer are dropped. Runs
+stored before these fields were kept have neither, and their releases show
+the release ID instead.
+
 ### Following steps of running jobs
 
 GitHub sends a `workflow_job` webhook when a job is queued, starts and

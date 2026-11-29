@@ -286,6 +286,7 @@ func (f *fold) result() Projection {
 		r.SourceRepository = firstRun.run.Repository
 		r.SourceSHA = firstRun.run.HeadSHA
 	}
+	r.SourceSubject, r.SourceAuthor = f.sourceCommit()
 	if p := f.published; p != nil {
 		r.SourceRepository = p.payload.SourceRepository
 		r.SourceSHA = p.payload.SourceSHA
@@ -565,6 +566,19 @@ func (f *fold) runBounds() (first, latest *runObs) {
 		}
 	}
 	return first, latest
+}
+
+// sourceCommit is the subject and author of the release's source commit,
+// from the earliest run attempt that reported them. Every attempt runs the
+// same commit; runs stored before the fields were kept have neither.
+func (f *fold) sourceCommit() (subject, author string) {
+	best := 0
+	for _, obs := range f.runs {
+		if obs.run.CommitSubject != "" && (best == 0 || obs.attempt < best) {
+			best, subject, author = obs.attempt, obs.run.CommitSubject, obs.run.CommitAuthor
+		}
+	}
+	return subject, author
 }
 
 // jobEvidence groups the steps of every known job by stage and attempt.

@@ -200,6 +200,9 @@ func TestRecordedReleaseMovesLive(t *testing.T) {
 		r.GitOpsSHA != gitopsSHA || r.GitOpsRepository != "spicyhek/homelab-infra" {
 		t.Errorf("identity = %+v", r)
 	}
+	if r.SourceSubject != "Resolving and pinning image digest, nginx healthz config (#3)" || r.SourceAuthor != "spicyhek" {
+		t.Errorf("source commit %q by %q", r.SourceSubject, r.SourceAuthor)
+	}
 	if want := time.Date(2026, 11, 8, 11, 26, 25, 0, time.UTC); !r.CreatedAt.Equal(want) {
 		t.Errorf("created_at = %v, want %v", r.CreatedAt, want)
 	}
@@ -310,7 +313,9 @@ func TestStoredPayloadsAreAllowlisted(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, ev := range evs {
-		for _, banned := range []string{"runner_name", "runner_id", "html_url", "logs_url", "check_run_url", "Release-Id: personal"} {
+		for _, banned := range []string{"runner_name", "runner_id", "html_url", "logs_url", "check_run_url", "Release-Id: personal",
+			// Only the head commit's pull request title and author name are kept.
+			"noreply", "feat/mybuilds-m0-release-id", "tree_id"} {
 			if strings.Contains(string(ev.Payload), banned) {
 				t.Errorf("event %d (%s) stored %q: %s", ev.ID, ev.Type, banned, ev.Payload)
 			}

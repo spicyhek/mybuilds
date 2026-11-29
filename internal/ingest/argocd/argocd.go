@@ -130,10 +130,7 @@ func optionalTime(field, s string) (*time.Time, error) {
 // message. The rest of the message is never stored.
 func commitFields(message string) (subject, releaseID string) {
 	lines := strings.Split(strings.ReplaceAll(message, "\r\n", "\n"), "\n")
-	subject = strings.TrimSpace(lines[0])
-	if len(subject) > 200 {
-		subject = subject[:200]
-	}
+	subject = events.CommitSubject(message)
 	for _, line := range lines[1:] {
 		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "Release-Id:"); ok {
 			releaseID = strings.TrimSpace(v)

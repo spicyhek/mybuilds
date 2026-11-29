@@ -65,6 +65,11 @@ type Release struct {
 
 	SourceRepository string `json:"source_repository,omitempty"`
 	SourceSHA        string `json:"source_sha,omitempty"`
+	// SourceSubject and SourceAuthor describe an application release's
+	// source commit, from the workflow run's head commit. Only the subject
+	// line is kept.
+	SourceSubject    string `json:"source_subject,omitempty"`
+	SourceAuthor     string `json:"source_author,omitempty"`
 	Artifact         string `json:"artifact,omitempty"`
 	ArtifactDigest   string `json:"artifact_digest,omitempty"`
 	GitOpsRepository string `json:"gitops_repository,omitempty"`

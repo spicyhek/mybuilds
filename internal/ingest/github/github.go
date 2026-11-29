@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/spicyhek/mybuilds/internal/events"
@@ -42,6 +43,12 @@ type workflowRunPayload struct {
 		CreatedAt    time.Time  `json:"created_at"`
 		RunStartedAt *time.Time `json:"run_started_at"`
 		UpdatedAt    time.Time  `json:"updated_at"`
+		HeadCommit   *struct {
+			Message string `json:"message"`
+			Author  struct {
+				Name string `json:"name"`
+			} `json:"author"`
+		} `json:"head_commit"`
 	} `json:"workflow_run"`
 }
 
@@ -139,6 +146,10 @@ func translateRun(delivery string, body []byte, svcs services.Map) (*events.Even
 	}
 	if run.RunStartedAt != nil {
 		out.RunStartedAt = run.RunStartedAt.UTC()
+	}
+	if hc := run.HeadCommit; hc != nil {
+		out.CommitSubject = events.CommitSubject(hc.Message)
+		out.CommitAuthor = strings.TrimSpace(hc.Author.Name)
 	}
 	payload, err := json.Marshal(out)
 	if err != nil {

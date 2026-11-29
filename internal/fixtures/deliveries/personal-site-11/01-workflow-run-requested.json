@@ -26,7 +26,21 @@
       "run_attempt": 1,
       "run_started_at": "2026-11-08T11:26:25Z",
       "jobs_url": "https://api.github.com/repos/spicyhek/homelab-hosted-personal-site/actions/runs/42475748808/jobs",
-      "logs_url": "https://api.github.com/repos/spicyhek/homelab-hosted-personal-site/actions/runs/42475748808/logs"
+      "logs_url": "https://api.github.com/repos/spicyhek/homelab-hosted-personal-site/actions/runs/42475748808/logs",
+      "head_commit": {
+        "id": "ce61154e05756b0a7e40311de30dccaa0273f305",
+        "tree_id": "1ae7f5ba70f3d306c3741d72c9a40cba6179661a",
+        "message": "Merge pull request #3 from spicyhek/feat/mybuilds-m0-release-id\n\nResolving and pinning image digest, nginx healthz config",
+        "timestamp": "2026-11-08T11:26:22Z",
+        "author": {
+          "name": "spicyhek",
+          "email": "59423225+spicyhek@users.noreply.github.com"
+        },
+        "committer": {
+          "name": "GitHub",
+          "email": "noreply@github.com"
+        }
+      }
     },
     "repository": {
       "id": 1166371914,
