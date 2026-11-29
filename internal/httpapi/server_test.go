@@ -116,11 +116,8 @@ func TestListReleases(t *testing.T) {
 	}
 
 	first := body.Releases[0]
-	if first["release_id"] != "drill-target/89abcde/production/4" {
+	if first["release_id"] != "personal-site/89abcde/production/4" {
 		t.Errorf("newest first: got %v", first["release_id"])
-	}
-	if first["drill"] != true {
-		t.Errorf("drill flag missing: %v", first)
 	}
 	if _, leaked := first["uuid"]; leaked {
 		t.Error("internal uuid leaked into the public view")
@@ -181,14 +178,8 @@ func TestListReleasesPaginatesAndFilters(t *testing.T) {
 		t.Fatalf("second page = %+v after %+v", second, first)
 	}
 
-	drills := list("drill=true")
-	for _, r := range drills.Releases {
-		if !strings.HasPrefix(r.ReleaseID, "drill-target/") {
-			t.Errorf("drill=true returned %s", r.ReleaseID)
-		}
-	}
-	if len(drills.Releases) == 0 {
-		t.Error("drill=true returned nothing")
+	if drills := list("drill=true"); len(drills.Releases) != 0 {
+		t.Errorf("drill=true = %+v, want no releases", drills)
 	}
 	if cfg := list("kind=config&drill=false"); len(cfg.Releases) != 1 || cfg.Releases[0].ReleaseID != "personal-site/config/5bb4095/production" {
 		t.Errorf("kind=config = %+v", cfg)

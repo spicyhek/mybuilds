@@ -24,7 +24,6 @@ export function History({ query, live, services, now }: Props) {
       service: query.get("service") ?? undefined,
       kind: query.get("kind") ?? undefined,
       outcome: query.get("outcome") ?? undefined,
-      drill: query.get("drill") ?? undefined,
     }),
     [query],
   );
@@ -108,9 +107,6 @@ export function History({ query, live, services, now }: Props) {
               </option>
             ))}
           </select>
-          <label>
-            <input type="checkbox" checked={q.drill !== "false"} onChange={(e) => set("drill", e.target.checked ? "" : "false")} /> Drills
-          </label>
         </div>
       </div>
       {error && (

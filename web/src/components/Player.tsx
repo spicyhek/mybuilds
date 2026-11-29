@@ -60,7 +60,6 @@ export function Player({ release: r, service, now, heading, sub, actions, replay
           <div style={{ minWidth: 0 }}>
             <div className="pl-title">
               {r.service}
-              {r.drill && <span className="tag tag-drill">DRILL</span>}
               {r.kind === "config" && <span className="tag tag-config">CONFIG</span>}
               {r.flag && (
                 <span className="tag tag-flag" title={r.flag}>
