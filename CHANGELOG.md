@@ -5,6 +5,14 @@ mybuilds follows [Semantic Versioning](https://semver.org/); README.md (Versioni
 rules to the merged pull requests in order, and are not tagged. Until 1.11.0 the build reported its image tag
 (`sha-...`) as its version.
 
+## 1.12.0 (2026-11-28)
+
+- While a rollout restarts the pod, page loads get a "mybuilds is updating" page from the Worker that reloads once
+  mybuilds is back, instead of Cloudflare's error page. The Worker gains routes for `/`, `/history*` and
+  `/releases/*`.
+- Fix the live event stream staying disconnected after a rollout: when the browser gives up on the stream, the UI
+  opens a new one with backoff.
+
 ## 1.11.1 (2026-11-28)
 
 - Remove failure drills from the UI: the Drills checkboxes, the DRILL tag and the drill scenario text. The `drill`

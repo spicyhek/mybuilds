@@ -69,30 +69,56 @@ export function useLiveReleases(): LiveReleases {
 
   useEffect(() => {
     void snapshot();
-    const es = new EventSource("/api/v1/stream");
+    let es: EventSource | null = null;
+    let retry: number | undefined;
+    let failures = 0;
 
-    es.addEventListener("hello", () => {
-      setConnection("live");
-      if (hadError.current) {
-        // Reconnected: the server replays missed events, but a snapshot
-        // costs one request and covers a replay that was cut short.
-        hadError.current = false;
-        void snapshot();
-      }
-    });
     const onRelease = (ev: MessageEvent<string>) => {
       const rel = JSON.parse(ev.data) as Release;
       upsert(rel);
       setLastTouched(rel.release_id);
     };
-    es.addEventListener("release.created", onRelease);
-    es.addEventListener("release.updated", onRelease);
-    es.addEventListener("snapshot", () => void snapshot());
-    es.onerror = () => {
-      hadError.current = true;
-      setConnection("reconnecting");
+
+    const connect = () => {
+      const source = new EventSource("/api/v1/stream");
+      es = source;
+      source.addEventListener("hello", () => {
+        failures = 0;
+        setConnection("live");
+        if (hadError.current) {
+          // Reconnected: the server replays missed events, but a snapshot
+          // costs one request and covers a replay that was cut short, or a
+          // new EventSource that could not send Last-Event-ID.
+          hadError.current = false;
+          void snapshot();
+        }
+      });
+      source.addEventListener("release.created", onRelease);
+      source.addEventListener("release.updated", onRelease);
+      source.addEventListener("snapshot", () => void snapshot());
+      source.onerror = () => {
+        hadError.current = true;
+        setConnection("reconnecting");
+        // The browser retries on its own only after a network error. While
+        // the one pod restarts during a rollout, the tunnel answers with a
+        // 502 page instead, and the browser closes the stream for good, so
+        // open a new one with backoff.
+        if (source.readyState !== EventSource.CLOSED || retry !== undefined) return;
+        source.close();
+        const delay = Math.min(1000 * 2 ** failures, 15000);
+        failures++;
+        retry = window.setTimeout(() => {
+          retry = undefined;
+          connect();
+        }, delay);
+      };
     };
-    return () => es.close();
+
+    connect();
+    return () => {
+      window.clearTimeout(retry);
+      es?.close();
+    };
   }, [snapshot, upsert]);
 
   return { releases, connection, error, lastTouched, loadDetail };
