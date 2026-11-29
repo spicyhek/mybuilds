@@ -39,8 +39,6 @@ export interface Release {
   environment: string;
   kind: "application" | "config";
   template: string;
-  drill: boolean;
-  drill_scenario?: string;
   superseded: boolean;
   source_repository?: string;
   source_sha?: string;
@@ -111,8 +109,6 @@ export interface ReleaseQuery {
   service?: string;
   kind?: string;
   outcome?: string;
-  /** "true" keeps only drills, "false" hides them. */
-  drill?: string;
 }
 
 export interface ReleasePage {

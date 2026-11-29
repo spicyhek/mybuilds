@@ -43,16 +43,14 @@
     ]
   },
   {
-    "release_id": "drill-target/89abcde/production/4",
-    "service": "drill-target",
+    "release_id": "personal-site/89abcde/production/4",
+    "service": "personal-site",
     "environment": "production",
     "kind": "application",
     "template": "application",
-    "drill": true,
-    "drill_scenario": "unhealthy",
-    "source_repository": "spicyhek/mybuilds",
+    "source_repository": "spicyhek/homelab-hosted-personal-site",
     "source_sha": "89abcde0000000000000000000000000deadbeef",
-    "artifact": "ghcr.io/spicyhek/mybuilds-drill-target",
+    "artifact": "ghcr.io/spicyhek/homelab-hosted-personal-site",
     "artifact_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000d41",
     "gitops_repository": "spicyhek/homelab-infra",
     "gitops_sha": "0000000000000000000000000000000000000d41",
@@ -65,7 +63,7 @@
         "state": "succeeded",
         "started_at": "2026-11-12T18:00:00Z",
         "completed_at": "2026-11-12T18:00:01Z",
-        "summary": "workflow_dispatch: scenario unhealthy"
+        "summary": "push to main"
       },
       {
         "key": "build",
@@ -86,7 +84,7 @@
         "state": "succeeded",
         "started_at": "2026-11-12T18:00:48Z",
         "completed_at": "2026-11-12T18:01:20Z",
-        "summary": "drill: unhealthy squash-merged"
+        "summary": "Release personal-site 89abcde squash-merged"
       },
       {
         "key": "reconcile",

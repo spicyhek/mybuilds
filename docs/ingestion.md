@@ -107,7 +107,8 @@ number, and the service must be in the service map.
 }
 ```
 
-`drill_scenario` is optional and only meaningful with `"drill": true`.
+`drill` and `drill_scenario` stay in the contract so existing senders keep working: send
+`"drill": false` and leave `drill_scenario` out. mybuilds stores them but no longer shows drills.
 
 `gitops.updated`, after the bump pull request is squash-merged.
 `gitops_sha` is the squash commit on `main`, the revision Argo CD syncs:

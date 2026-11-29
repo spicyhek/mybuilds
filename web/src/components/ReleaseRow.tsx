@@ -32,7 +32,6 @@ export function ReleaseRow({ release: r, now, selected, onSelect, onReplay }: Pr
       <span className="c-rel" role="cell">
         <span className="rel-l1">
           {r.service}
-          {r.drill && <span className="tag tag-drill">DRILL</span>}
           {r.kind === "config" && <span className="tag tag-config">CONFIG</span>}
           {r.flag && (
             <span className="tag tag-flag" title={r.flag}>
@@ -45,11 +44,7 @@ export function ReleaseRow({ release: r, now, selected, onSelect, onReplay }: Pr
           </span>
         </span>
         <span className="rel-l2">
-          {r.drill && r.drill_scenario
-            ? `scenario: ${r.drill_scenario}`
-            : r.kind === "config" && r.gitops_subject
-              ? r.gitops_subject
-              : r.release_id}
+          {r.kind === "config" && r.gitops_subject ? r.gitops_subject : r.release_id}
         </span>
       </span>
       <span className="c-pipe" role="cell">

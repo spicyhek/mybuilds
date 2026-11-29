@@ -198,15 +198,14 @@ interface PipelinesProps {
 function Pipelines({ live, meta, services, now, onPlaying }: PipelinesProps) {
   const { releases, error, lastTouched, loadDetail } = live;
   const [picked, setPicked] = useState<string | null>(null);
-  const [showDrills, setShowDrills] = useState(true);
   const [service, setService] = useState("");
   // The release replaying in the player. Clicking a finished release
   // replays it; nothing plays on its own.
   const [replay, setReplay] = useState<string | null>(null);
 
   const visible = useMemo(
-    () => releases.filter((r) => (showDrills || !r.drill) && (!service || r.service === service)),
-    [releases, showDrills, service],
+    () => releases.filter((r) => !service || r.service === service),
+    [releases, service],
   );
 
   // The player follows the most recently touched release until the user
@@ -285,9 +284,6 @@ function Pipelines({ live, meta, services, now, onPlaying }: PipelinesProps) {
                 <option key={s}>{s}</option>
               ))}
             </select>
-            <label>
-              <input type="checkbox" checked={showDrills} onChange={(e) => setShowDrills(e.target.checked)} /> Drills
-            </label>
           </div>
         </div>
         <ReleaseTable

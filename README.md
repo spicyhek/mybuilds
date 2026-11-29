@@ -48,8 +48,6 @@ docs/buffer.md         the off-cluster ingestion buffer: Worker, SQS, consumer
 demo/                  standalone UI prototype
 ```
 
-Planned, not yet present: `drill/`.
-
 ## How events become releases
 
 Every delivery is authenticated, translated into an allowlisted event and

@@ -81,7 +81,7 @@ func TestTimelineOfUnknownRelease(t *testing.T) {
 		t.Errorf("status = %d, want 404", rec.Code)
 	}
 	// A release inserted without events replays as no frames, not an error.
-	rec := get(t, h, "/api/v1/releases/drill-target/89abcde/production/4/timeline")
+	rec := get(t, h, "/api/v1/releases/personal-site/89abcde/production/4/timeline")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
 	}

@@ -5,6 +5,11 @@ mybuilds follows [Semantic Versioning](https://semver.org/); README.md (Versioni
 rules to the merged pull requests in order, and are not tagged. Until 1.11.0 the build reported its image tag
 (`sha-...`) as its version.
 
+## 1.11.1 (2026-11-28)
+
+- Remove failure drills from the UI: the Drills checkboxes, the DRILL tag and the drill scenario text. The `drill`
+  field stays in the CI event contract and `/api/v1/releases` so no caller breaks.
+
 ## 1.11.0 (2026-11-22)
 
 - mybuilds reports a semantic version from `VERSION` in `/api/v1/meta`, the `mybuilds_build_info` metric, its

@@ -120,7 +120,7 @@ func TestReleaseEventsOfUnknownRelease(t *testing.T) {
 	}
 	// Without a projector there is nothing to export.
 	h = New(Options{Store: store, Metrics: NewMetrics(prometheus.NewRegistry(), "test")})
-	if rec := get(t, h, "/api/v1/releases/drill-target/89abcde/production/4/events"); rec.Code != http.StatusNotFound {
+	if rec := get(t, h, "/api/v1/releases/personal-site/89abcde/production/4/events"); rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d without a projector, want 404", rec.Code)
 	}
 }
