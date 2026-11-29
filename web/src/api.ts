@@ -46,6 +46,8 @@ export interface Release {
   artifact_digest?: string;
   gitops_repository?: string;
   gitops_sha?: string;
+  source_subject?: string;
+  source_author?: string;
   gitops_subject?: string;
   gitops_author?: string;
   runtime_release_id?: string;

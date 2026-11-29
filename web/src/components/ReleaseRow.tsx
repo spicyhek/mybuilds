@@ -43,8 +43,8 @@ export function ReleaseRow({ release: r, now, selected, onSelect, onReplay }: Pr
             {shortSha(sha)}
           </span>
         </span>
-        <span className="rel-l2">
-          {r.kind === "config" && r.gitops_subject ? r.gitops_subject : r.release_id}
+        <span className="rel-l2" title={r.release_id}>
+          {(r.kind === "config" ? r.gitops_subject : r.source_subject) || r.release_id}
         </span>
       </span>
       <span className="c-pipe" role="cell">

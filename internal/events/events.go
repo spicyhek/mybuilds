@@ -97,6 +97,10 @@ type WorkflowRun struct {
 	// Service and Environment come from the service map at ingestion time.
 	Service     string `json:"service,omitempty"`
 	Environment string `json:"environment,omitempty"`
+	// From the run's head commit. Only the subject line and the author's
+	// name are kept, never the full message or an email address.
+	CommitSubject string `json:"commit_subject,omitempty"`
+	CommitAuthor  string `json:"commit_author,omitempty"`
 }
 
 // WorkflowJob is a GitHub workflow_job delivery. One completed delivery

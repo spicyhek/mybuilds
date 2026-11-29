@@ -5,6 +5,15 @@ mybuilds follows [Semantic Versioning](https://semver.org/); README.md (Versioni
 rules to the merged pull requests in order, and are not tagged. Until 1.11.0 the build reported its image tag
 (`sha-...`) as its version.
 
+## 1.13.0 (2026-11-29)
+
+- Application releases show their source commit's subject line and author, from the GitHub `workflow_run` webhook's
+  `head_commit`, the way config releases show their GitOps commit: in the release list, the details sidebar and the
+  Source stage. `/api/v1/releases` gains `source_subject` and `source_author`. Releases whose runs were stored before
+  this change keep showing their release ID.
+- A pull request's merge commit shows the pull request's title, as "Title (#18)", instead of "Merge pull request #18
+  from owner/branch", for application and config releases alike.
+
 ## 1.12.0 (2026-11-28)
 
 - While a rollout restarts the pod, page loads get a "mybuilds is updating" page from the Worker that reloads once

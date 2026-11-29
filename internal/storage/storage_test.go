@@ -93,6 +93,8 @@ func TestInsertListAndGetRelease(t *testing.T) {
 		Kind:           releases.KindApplication,
 		Template:       releases.TemplateApplication,
 		SourceSHA:      "ce61154e05756b0a7e40311de30dccaa0273f305",
+		SourceSubject:  "Resolve and pin the image digest",
+		SourceAuthor:   "spicyhek",
 		ArtifactDigest: "sha256:9785af09",
 		Status:         releases.StateSucceeded,
 		CreatedAt:      started,
@@ -143,6 +145,9 @@ func TestInsertListAndGetRelease(t *testing.T) {
 	one, err := store.GetRelease(ctx, rel.ReleaseID)
 	if err != nil {
 		t.Fatalf("get: %v", err)
+	}
+	if one.SourceSubject != rel.SourceSubject || one.SourceAuthor != rel.SourceAuthor {
+		t.Errorf("source commit %q by %q", one.SourceSubject, one.SourceAuthor)
 	}
 	if one.UUID != rel.UUID || len(one.Stages) != 2 {
 		t.Errorf("got %+v", one)

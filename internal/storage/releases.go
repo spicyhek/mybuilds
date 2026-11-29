@@ -15,7 +15,8 @@ const releaseColumns = `uuid, release_id, service, environment, kind, template,
 	deployed_with, drill, drill_scenario, superseded,
 	source_repository, source_sha, artifact, artifact_digest, gitops_repository, gitops_sha,
 	status, created_at, completed_at, verified_at,
-	gitops_subject, gitops_author, runtime_release_id, deployed_with_release, flag`
+	gitops_subject, gitops_author, runtime_release_id, deployed_with_release, flag,
+	source_subject, source_author`
 
 // releaseValues returns every column of releaseColumns except uuid, in order.
 func releaseValues(r releases.Release) []any {
@@ -27,6 +28,7 @@ func releaseValues(r releases.Release) []any {
 		string(r.Status), formatTime(r.CreatedAt), nullTime(r.CompletedAt), nullTime(r.VerifiedAt),
 		nullString(r.GitOpsSubject), nullString(r.GitOpsAuthor), nullString(r.RuntimeReleaseID),
 		nullString(r.DeployedWith), nullString(r.Flag),
+		nullString(r.SourceSubject), nullString(r.SourceAuthor),
 	}
 }
 
@@ -50,7 +52,7 @@ func (s *Store) InsertRelease(ctx context.Context, r releases.Release) (inserted
 	// Unlike INSERT OR IGNORE, a CHECK violation still fails loudly.
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO releases (`+releaseColumns+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (release_id) DO NOTHING`,
 		append([]any{r.UUID}, releaseValues(r)...)...,
 	)
@@ -296,7 +298,7 @@ func scanRelease(sc rowScanner) (releases.Release, error) {
 	var kind, status, createdAt string
 	var drill, superseded int
 	var deployedWith, drillScenario, sourceRepo, sourceSHA, artifact, digest, gitopsRepo, gitopsSHA, completedAt, verifiedAt sql.NullString
-	var subject, author, runtimeID, deployedWithRelease, flag sql.NullString
+	var subject, author, runtimeID, deployedWithRelease, flag, sourceSubject, sourceAuthor sql.NullString
 
 	if err := sc.Scan(
 		&r.UUID, &r.ReleaseID, &r.Service, &r.Environment, &kind, &r.Template,
@@ -304,6 +306,7 @@ func scanRelease(sc rowScanner) (releases.Release, error) {
 		&sourceRepo, &sourceSHA, &artifact, &digest, &gitopsRepo, &gitopsSHA,
 		&status, &createdAt, &completedAt, &verifiedAt,
 		&subject, &author, &runtimeID, &deployedWithRelease, &flag,
+		&sourceSubject, &sourceAuthor,
 	); err != nil {
 		return r, err
 	}
@@ -319,6 +322,8 @@ func scanRelease(sc rowScanner) (releases.Release, error) {
 	r.DrillScenario = drillScenario.String
 	r.SourceRepository = sourceRepo.String
 	r.SourceSHA = sourceSHA.String
+	r.SourceSubject = sourceSubject.String
+	r.SourceAuthor = sourceAuthor.String
 	r.Artifact = artifact.String
 	r.ArtifactDigest = digest.String
 	r.GitOpsRepository = gitopsRepo.String

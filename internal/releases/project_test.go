@@ -241,6 +241,26 @@ func TestBuildClosesWhenTheJobMovesToPublish(t *testing.T) {
 	}
 }
 
+func TestSourceCommitComesFromTheRun(t *testing.T) {
+	b := &builder{t: t}
+	b.run(1, "in_progress", "", 1)
+	if r := project(t, b); r.SourceSubject != "" || r.SourceAuthor != "" {
+		t.Errorf("run without a head commit: %q by %q", r.SourceSubject, r.SourceAuthor)
+	}
+
+	b.add(events.TypeWorkflowRun, at(2), 2, events.Keys{ReleaseID: testRelease, RunID: testRunID},
+		events.WorkflowRun{RunID: testRunID, RunNumber: 57, RunAttempt: 2, HeadSHA: testSHA, HeadBranch: "main",
+			Event: "push", Status: "queued", CreatedAt: at(0), UpdatedAt: at(2),
+			CommitSubject: "Add dark mode", CommitAuthor: "spicyhek"})
+	r := project(t, b)
+	if r.SourceSubject != "Add dark mode" || r.SourceAuthor != "spicyhek" {
+		t.Errorf("source commit %q by %q", r.SourceSubject, r.SourceAuthor)
+	}
+	if r.GitOpsSubject != "" {
+		t.Errorf("gitops subject %q, want none for an application release", r.GitOpsSubject)
+	}
+}
+
 func TestSourceWithoutWorkflowRunIsUnknown(t *testing.T) {
 	b := &builder{t: t}
 	b.published(1, 7)

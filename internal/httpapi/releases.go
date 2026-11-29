@@ -32,6 +32,8 @@ type releaseView struct {
 	Superseded       bool        `json:"superseded"`
 	SourceRepository string      `json:"source_repository,omitempty"`
 	SourceSHA        string      `json:"source_sha,omitempty"`
+	SourceSubject    string      `json:"source_subject,omitempty"`
+	SourceAuthor     string      `json:"source_author,omitempty"`
 	Artifact         string      `json:"artifact,omitempty"`
 	ArtifactDigest   string      `json:"artifact_digest,omitempty"`
 	GitOpsRepository string      `json:"gitops_repository,omitempty"`
@@ -115,6 +117,8 @@ func toView(r releases.Release) releaseView {
 		Superseded:       r.Superseded,
 		SourceRepository: r.SourceRepository,
 		SourceSHA:        r.SourceSHA,
+		SourceSubject:    r.SourceSubject,
+		SourceAuthor:     r.SourceAuthor,
 		Artifact:         r.Artifact,
 		ArtifactDigest:   r.ArtifactDigest,
 		GitOpsRepository: r.GitOpsRepository,
