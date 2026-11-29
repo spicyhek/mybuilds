@@ -20,9 +20,12 @@ added or removed.
 
 ## Receiver
 
-The Worker runs on a route for the three ingestion paths of the hostname;
-every other path still goes through the Cloudflare Tunnel. For each request
-it:
+The Worker runs on a route for the three ingestion paths of the hostname.
+It also has routes for the SPA's page paths (`/`, `/history*`,
+`/releases/*`), where it only passes requests through to mybuilds and shows a
+"mybuilds is updating" page while the pod restarts (see
+[Rollout transition page](#rollout-transition-page)). Every other path still
+goes through the Cloudflare Tunnel. For each ingestion request it:
 
 1. accepts `POST` only, and bodies up to 256 KiB;
 2. checks the GitHub or CI HMAC, or the Argo CD bearer token, against the
@@ -88,6 +91,26 @@ The `POST` handlers in mybuilds remain for local development, fixture mode
 and as the fallback: a request that the Worker does not answer, such as when
 the route is removed or Workers' free-plan limit is reached with the route
 set to fail open, goes through the tunnel to mybuilds as before.
+
+## Rollout transition page
+
+The Deployment is `Recreate`, since SQLite has one writer, so each rollout
+leaves about ten seconds with no pod behind the tunnel, and Cloudflare would
+show its own 502 page. On the page routes the Worker sends each request on
+to the origin and returns the answer unchanged, unless the origin is gone
+(502, 503, 504, or Cloudflare's 520 to 530) or the fetch fails. Then a `GET`
+or `HEAD` gets a small `503` page with `Retry-After: 5` that polls `/readyz`
+and reloads once mybuilds is back. Other methods get the origin's answer.
+
+A tab that is already open does not need the page: the event stream opens a
+new `EventSource` with backoff when the browser gives up on the old one,
+which it does when a reconnect gets the tunnel's 502 rather than a network
+error (`web/src/useLiveReleases.ts`).
+
+The API, the event stream, `/readyz` and the static assets stay off the
+Worker, so only page loads count against the free plan's daily requests.
+With the routes set to fail open, past that limit page loads go straight
+through the tunnel and a rollout shows Cloudflare's page again.
 
 ## What it does not cover
 

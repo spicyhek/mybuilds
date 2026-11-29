@@ -4,7 +4,11 @@
 // once SQS has it. mybuilds drains the queue (internal/ingest/queue) and
 // verifies the signature again. The same paths on mybuilds itself stay as
 // the direct endpoints, which the route falls back to.
+//
+// It also serves the page routes, where it only steps in while mybuilds
+// restarts (transition.ts).
 import { AwsClient } from "aws4fetch";
+import { passThrough } from "./transition";
 
 export interface Env {
   SQS_QUEUE_URL: string;
@@ -48,9 +52,18 @@ const ROUTES: Record<string, Route> = {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    return handle(request, env, sendToSQS);
+    if (isIngestPath(new URL(request.url).pathname)) return handle(request, env, sendToSQS);
+    // A page route (wrangler.toml): the origin, or the transition page while
+    // mybuilds restarts. A subrequest to the Worker's own hostname goes to
+    // the origin, not back to this Worker.
+    return passThrough(request, (r) => fetch(r));
   },
 } satisfies ExportedHandler<Env>;
+
+/** The paths of the ingestion routes in wrangler.toml. */
+export function isIngestPath(path: string): boolean {
+  return path.startsWith("/hooks/") || path === "/api/v1/ci-events";
+}
 
 export async function handle(request: Request, env: Env, send: Send): Promise<Response> {
   const route = ROUTES[new URL(request.url).pathname];

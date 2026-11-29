@@ -5,11 +5,17 @@ main = "src/index.ts"
 compatibility_date = "2026-10-01"
 workers_dev = false
 
-# Only the ingestion paths. Everything else on the hostname goes through the
-# Cloudflare Tunnel to mybuilds as before.
+# The ingestion paths, and the SPA's page paths (src/transition.ts), which
+# pass through to mybuilds and get a "mybuilds is updating" page instead of
+# Cloudflare's error page while the pod restarts. The API, the event stream,
+# /readyz and the static assets stay off the Worker and go through the
+# Cloudflare Tunnel as before. Set every route to fail open in the dashboard.
 routes = [
   { pattern = "mybuilds.brendanmanley.com/hooks/*", zone_name = "brendanmanley.com" },
   { pattern = "mybuilds.brendanmanley.com/api/v1/ci-events", zone_name = "brendanmanley.com" },
+  { pattern = "mybuilds.brendanmanley.com/", zone_name = "brendanmanley.com" },
+  { pattern = "mybuilds.brendanmanley.com/history*", zone_name = "brendanmanley.com" },
+  { pattern = "mybuilds.brendanmanley.com/releases/*", zone_name = "brendanmanley.com" },
 ]
 
 [vars]
