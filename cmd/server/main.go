@@ -76,9 +76,12 @@ func run() error {
 		logger.Info("fixture mode", "releases_inserted", n)
 	}
 
-	svcs, err := services.Load(cfg.ServicesFile)
+	svcs, err := loadServices(cfg)
 	if err != nil {
 		return err
+	}
+	if len(svcs.Services()) == 0 {
+		logger.Warn("service map is empty, so no releases are tracked; set MYBUILDS_SERVICES_FILE")
 	}
 	projector := releases.NewProjector(store, svcs, logger)
 	// Rebuild every release from its events, so a projector change applies
@@ -288,13 +291,14 @@ func startRuntimeWatch(ctx context.Context, cfg config.Config, logger *slog.Logg
 	}
 	restConfig.UserAgent = "mybuilds/" + version
 	watcher, err := kube.New(kube.Options{
-		Config:     restConfig,
-		Services:   svcs,
-		Store:      store,
-		Projector:  projector,
-		Notify:     hub.Notify,
-		Logger:     logger,
-		Registerer: prometheus.DefaultRegisterer,
+		Config:      restConfig,
+		Services:    svcs,
+		LabelPrefix: cfg.LabelPrefix,
+		Store:       store,
+		Projector:   projector,
+		Notify:      hub.Notify,
+		Logger:      logger,
+		Registerer:  prometheus.DefaultRegisterer,
 	})
 	if err != nil {
 		logger.Error("runtime watch disabled", "error", err)
@@ -306,6 +310,15 @@ func startRuntimeWatch(ctx context.Context, cfg config.Config, logger *slog.Logg
 		}
 	}()
 	return watcher
+}
+
+// loadServices reads the service map. Fixture mode without a map file uses
+// the fixtures' own, so the replayed releases have their services.
+func loadServices(cfg config.Config) (services.Map, error) {
+	if cfg.ServicesFile == "" && cfg.Fixtures {
+		return services.Fixtures()
+	}
+	return services.Load(cfg.ServicesFile)
 }
 
 func randomSecret() string {

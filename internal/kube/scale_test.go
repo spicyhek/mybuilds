@@ -27,7 +27,7 @@ func TestScaleToZeroAndBack(t *testing.T) {
 		r.Generation = gen
 		r.Spec.Replicas = ptr(replicas)
 		r.Spec.Template.Spec.Containers[0].Image = image + "@" + digestOf('b')
-		r.Spec.Template.Annotations[releaseIDAnnotation] = r12
+		r.Spec.Template.Annotations[DefaultLabels.ReleaseID] = r12
 		r.Status = appsv1.ReplicaSetStatus{Replicas: ready, ReadyReplicas: ready, AvailableReplicas: ready, ObservedGeneration: gen}
 		return r
 	}
@@ -35,7 +35,7 @@ func TestScaleToZeroAndBack(t *testing.T) {
 		d := deployment("12", gen, gen, replicas, replicas, replicas, "NewReplicaSetAvailable", at)
 		d.Spec.Replicas = ptr(replicas)
 		d.Spec.Template.Spec.Containers[0].Image = image + "@" + digestOf('b')
-		d.Spec.Template.Annotations[releaseIDAnnotation] = r12
+		d.Spec.Template.Annotations[DefaultLabels.ReleaseID] = r12
 		return d
 	}
 

@@ -37,10 +37,10 @@ func ptr[T any](v T) *T { return &v }
 func deployment(revision string, gen, observed int64, statusReplicas, updated, ready int32, progressReason string, progressAt int) *appsv1.Deployment {
 	d := &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "personal-site", UID: "dep-uid", Generation: gen,
-			Labels:      map[string]string{ManagedLabel: "true"},
+			Labels:      map[string]string{DefaultLabels.Managed: "true"},
 			Annotations: map[string]string{revisionAnnotation: revision}},
 		Spec: appsv1.DeploymentSpec{Replicas: ptr(int32(2)), Template: corev1.PodTemplateSpec{
-			ObjectMeta: metav1.ObjectMeta{Annotations: map[string]string{releaseIDAnnotation: "personal-site/x/production/" + revision}},
+			ObjectMeta: metav1.ObjectMeta{Annotations: map[string]string{DefaultLabels.ReleaseID: "personal-site/x/production/" + revision}},
 			Spec:       corev1.PodSpec{Containers: []corev1.Container{{Name: "web", Image: image}}}}},
 		Status: appsv1.DeploymentStatus{ObservedGeneration: observed, Replicas: statusReplicas,
 			UpdatedReplicas: updated, ReadyReplicas: ready, AvailableReplicas: ready},
@@ -56,7 +56,7 @@ func replicaSet(hash, revision string, created int) *appsv1.ReplicaSet {
 	return &appsv1.ReplicaSet{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "personal-site-" + hash, UID: types.UID("rs-" + hash),
 			CreationTimestamp: metav1.NewTime(at(created)),
-			Labels:            map[string]string{ManagedLabel: "true", podTemplateHash: hash},
+			Labels:            map[string]string{DefaultLabels.Managed: "true", podTemplateHash: hash},
 			Annotations:       map[string]string{revisionAnnotation: revision},
 			OwnerReferences:   []metav1.OwnerReference{{Kind: "Deployment", Name: "personal-site", Controller: ptr(true)}}},
 		Spec: appsv1.ReplicaSetSpec{Replicas: ptr(int32(2)), Template: corev1.PodTemplateSpec{
@@ -69,7 +69,7 @@ func pod(hash, suffix string, created int, readyAt int, digest string) *corev1.P
 	p := &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "personal-site-" + hash + "-" + suffix,
 			UID: types.UID("pod-" + hash + suffix), CreationTimestamp: metav1.NewTime(at(created)),
-			Labels:          map[string]string{ManagedLabel: "true", podTemplateHash: hash},
+			Labels:          map[string]string{DefaultLabels.Managed: "true", podTemplateHash: hash},
 			OwnerReferences: []metav1.OwnerReference{{Kind: "ReplicaSet", Name: "personal-site-" + hash, Controller: ptr(true)}}},
 		Spec: corev1.PodSpec{NodeName: "homelab-worker2", Containers: []corev1.Container{{Name: "web", Image: image + "@" + digest}}},
 		Status: corev1.PodStatus{Phase: corev1.PodPending, PodIP: "10.42.1.137", HostIP: "192.168.1.20",
@@ -110,9 +110,9 @@ func TestPodEventDropsNodeAndAddresses(t *testing.T) {
 }
 
 func TestDeliveryIDChangesOnlyWithTheSnapshot(t *testing.T) {
-	a, _ := DeploymentEvent(deployment("12", 58, 58, 2, 2, 2, "NewReplicaSetAvailable", 30), false, at(31))
-	b, _ := DeploymentEvent(deployment("12", 58, 58, 2, 2, 2, "NewReplicaSetAvailable", 30), false, at(3000))
-	c, _ := DeploymentEvent(deployment("12", 58, 58, 3, 2, 2, "NewReplicaSetAvailable", 30), false, at(31))
+	a, _ := DeploymentEvent(deployment("12", 58, 58, 2, 2, 2, "NewReplicaSetAvailable", 30), DefaultLabels, false, at(31))
+	b, _ := DeploymentEvent(deployment("12", 58, 58, 2, 2, 2, "NewReplicaSetAvailable", 30), DefaultLabels, false, at(3000))
+	c, _ := DeploymentEvent(deployment("12", 58, 58, 3, 2, 2, "NewReplicaSetAvailable", 30), DefaultLabels, false, at(31))
 	if a.DeliveryID != b.DeliveryID {
 		t.Error("an unchanged object seen later must be a duplicate")
 	}
@@ -129,7 +129,7 @@ func TestUnownedObjectsAreIgnored(t *testing.T) {
 	}
 	rs := replicaSet("576fd9b569", "1", 1)
 	rs.OwnerReferences = nil
-	if ev, err := ReplicaSetEvent(rs, false, at(1)); ev != nil || err != nil {
+	if ev, err := ReplicaSetEvent(rs, DefaultLabels, false, at(1)); ev != nil || err != nil {
 		t.Errorf("bare replica set: %v %v", ev, err)
 	}
 }
@@ -173,7 +173,7 @@ func newHarness(t *testing.T) *harness {
 	if _, err := store.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
-	svcs, err := services.Load("")
+	svcs, err := services.Fixtures()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +268,7 @@ func (h *harness) rolloutWith(hash, revision string, base int, digest string, mi
 	dep := func(d *appsv1.Deployment) *appsv1.Deployment {
 		d.Spec.Template.Spec.Containers[0].Image = image + "@" + digest
 		if h.serving != "" {
-			d.Spec.Template.Annotations[releaseIDAnnotation] = h.serving
+			d.Spec.Template.Annotations[DefaultLabels.ReleaseID] = h.serving
 		}
 		return d
 	}
@@ -276,7 +276,7 @@ func (h *harness) rolloutWith(hash, revision string, base int, digest string, mi
 	rs := replicaSet(hash, revision, base+1)
 	rs.Spec.Template.Spec.Containers[0].Image = image + "@" + digest
 	if h.serving != "" {
-		rs.Spec.Template.Annotations[releaseIDAnnotation] = h.serving
+		rs.Spec.Template.Annotations[DefaultLabels.ReleaseID] = h.serving
 	}
 	h.observe(base+1, rs)
 	h.observe(base+2, pod(hash, "a", base+1, 0, digest))

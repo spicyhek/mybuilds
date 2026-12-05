@@ -2,8 +2,8 @@ package services
 
 import "testing"
 
-func TestBuiltInMap(t *testing.T) {
-	m, err := Load("")
+func TestFixturesMap(t *testing.T) {
+	m, err := Fixtures()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestBuiltInMap(t *testing.T) {
 }
 
 func TestStageForStep(t *testing.T) {
-	m, _ := Load("")
+	m, _ := Fixtures()
 	svc, _ := m.ByName("personal-site")
 	steps := []string{"Set up job", "Smoke test", "Push image", "Resolve digest", "Complete job"}
 	want := []string{"build", "build", "publish", "publish", "publish"}
@@ -60,5 +60,15 @@ func TestParseRejectsBadMaps(t *testing.T) {
 		if _, err := Parse([]byte(doc)); err == nil {
 			t.Errorf("%s: parsed", name)
 		}
+	}
+}
+
+func TestLoadWithoutFileIsEmpty(t *testing.T) {
+	m, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(m.Services()); n != 0 {
+		t.Fatalf("Load(\"\") has %d services; a deployment must supply its own map", n)
 	}
 }

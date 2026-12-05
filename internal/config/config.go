@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"os"
 	"strconv"
+
+	"k8s.io/apimachinery/pkg/util/validation"
 )
 
 // Config holds everything the server needs at startup.
@@ -23,8 +25,13 @@ type Config struct {
 	ReleaseID string
 	// LogLevel is the minimum level written to the log.
 	LogLevel slog.Level
-	// ServicesFile is a service map to use instead of the built-in one.
+	// ServicesFile is the service map. Unset, nothing is tracked, except in
+	// fixture mode, which uses the fixtures' own map.
 	ServicesFile string
+	// LabelPrefix is the domain of the label that marks watched workloads
+	// and of the release-ID annotation, e.g. <prefix>/managed=true. Empty
+	// means the runtime watch's default.
+	LabelPrefix string
 	// Ingestion secrets. An empty secret disables that endpoint. They are
 	// never logged.
 	GitHubWebhookSecret string
@@ -60,8 +67,8 @@ func (c Config) String() string {
 		}
 		return "set"
 	}
-	return fmt.Sprintf("listen=%s metrics=%s db=%s fixtures=%t services_file=%q github_secret=%s ci_secret=%s argocd_token=%s github_token=%s",
-		c.Listen, c.MetricsListen, c.DBPath, c.Fixtures, c.ServicesFile,
+	return fmt.Sprintf("listen=%s metrics=%s db=%s fixtures=%t services_file=%q label_prefix=%q github_secret=%s ci_secret=%s argocd_token=%s github_token=%s",
+		c.Listen, c.MetricsListen, c.DBPath, c.Fixtures, c.ServicesFile, c.LabelPrefix,
 		set(c.GitHubWebhookSecret), set(c.CIEventSecret), set(c.ArgoCDToken), set(c.GitHubToken))
 }
 
@@ -73,6 +80,7 @@ func FromEnv() (Config, error) {
 		DBPath:        envOr("MYBUILDS_DB_PATH", "data/mybuilds.db"),
 		ReleaseID:     envOr("RELEASE_ID", "unknown"),
 		ServicesFile:  os.Getenv("MYBUILDS_SERVICES_FILE"),
+		LabelPrefix:   os.Getenv("MYBUILDS_LABEL_PREFIX"),
 
 		GitHubWebhookSecret: os.Getenv("MYBUILDS_GITHUB_WEBHOOK_SECRET"),
 		CIEventSecret:       os.Getenv("MYBUILDS_CI_EVENT_SECRET"),
@@ -94,6 +102,11 @@ func FromEnv() (Config, error) {
 	}
 	if cfg.RuntimeWatch != "auto" && cfg.RuntimeWatch != "off" {
 		return cfg, fmt.Errorf("MYBUILDS_RUNTIME_WATCH: %q is not auto or off", cfg.RuntimeWatch)
+	}
+	if cfg.LabelPrefix != "" {
+		if errs := validation.IsDNS1123Subdomain(cfg.LabelPrefix); len(errs) > 0 {
+			return cfg, fmt.Errorf("MYBUILDS_LABEL_PREFIX: %q is not a DNS subdomain: %s", cfg.LabelPrefix, errs[0])
+		}
 	}
 	if cfg.SQSQueueURL != "" && (cfg.SQSAccessKeyID == "" || cfg.SQSSecretAccessKey == "") {
 		return cfg, errors.New("MYBUILDS_SQS_QUEUE_URL needs MYBUILDS_SQS_ACCESS_KEY_ID and MYBUILDS_SQS_SECRET_ACCESS_KEY")

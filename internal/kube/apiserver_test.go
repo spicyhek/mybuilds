@@ -152,7 +152,7 @@ func TestWatcherThroughTheAPI(t *testing.T) {
 			fake.mu.Lock()
 			defer fake.mu.Unlock()
 			for _, s := range fake.selectors {
-				if s != ManagedLabel+"=true" {
+				if s != DefaultLabels.Selector() {
 					t.Errorf("request without the managed selector: %q", s)
 				}
 			}

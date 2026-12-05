@@ -25,13 +25,13 @@ func tp(seconds int) *time.Time { t := at(seconds); return &t }
 
 func personalSite(t *testing.T) services.Service {
 	t.Helper()
-	m, err := services.Load("")
+	m, err := services.Fixtures()
 	if err != nil {
 		t.Fatal(err)
 	}
 	svc, ok := m.ByName("personal-site")
 	if !ok {
-		t.Fatal("personal-site missing from the built-in service map")
+		t.Fatal("personal-site missing from the fixtures service map")
 	}
 	return svc
 }

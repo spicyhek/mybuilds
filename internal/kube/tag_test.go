@@ -22,7 +22,7 @@ func tagRollout(t *testing.T, digests ...string) (*harness, string) {
 		d := deployment("7", 60, 60, int32(len(digests)), int32(len(digests)), ready, reason, at)
 		d.Spec.Replicas = ptr(int32(len(digests)))
 		d.Spec.Template.Spec.Containers[0].Image = tagged
-		delete(d.Spec.Template.Annotations, releaseIDAnnotation)
+		delete(d.Spec.Template.Annotations, DefaultLabels.ReleaseID)
 		return d
 	}
 	h.observe(102, dep(0, "ReplicaSetUpdated", 102))

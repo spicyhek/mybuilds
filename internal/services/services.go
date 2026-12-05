@@ -15,8 +15,12 @@ import (
 	"time"
 )
 
-//go:embed services.json
-var defaultMap []byte
+// fixturesMap is the map of the services the fixtures and recorded
+// releases come from. It is used by fixture mode and the tests, never as a
+// production default: a real deployment supplies its own map.
+//
+//go:embed fixtures.json
+var fixturesMap []byte
 
 // Service is one tracked service.
 type Service struct {
@@ -89,7 +93,7 @@ func (v Verify) Window() time.Duration {
 }
 
 // Workload names a Deployment. The runtime watch only sees objects labeled
-// mybuilds.brendanmanley.com/managed=true.
+// <MYBUILDS_LABEL_PREFIX>/managed=true.
 type Workload struct {
 	Namespace  string `json:"namespace"`
 	Deployment string `json:"deployment"`
@@ -131,17 +135,23 @@ type Map struct {
 
 var namePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
 
-// Load reads the service map from path, or the built-in map when path is
-// empty.
+// Load reads the service map from path. An empty path gives an empty map,
+// which tracks nothing.
 func Load(path string) (Map, error) {
-	data := defaultMap
-	if path != "" {
-		var err error
-		if data, err = os.ReadFile(path); err != nil {
-			return Map{}, fmt.Errorf("read service map: %w", err)
-		}
+	if path == "" {
+		return Map{}, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Map{}, fmt.Errorf("read service map: %w", err)
 	}
 	return Parse(data)
+}
+
+// Fixtures returns the map of the services the fixtures and recorded
+// releases come from, for fixture mode and tests.
+func Fixtures() (Map, error) {
+	return Parse(fixturesMap)
 }
 
 // Parse decodes and validates a service map.

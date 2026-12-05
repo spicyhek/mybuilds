@@ -45,10 +45,13 @@ type Projector interface {
 // Options configures a Watcher.
 type Options struct {
 	// Config reaches the API server, normally rest.InClusterConfig.
-	Config    *rest.Config
-	Services  services.Map
-	Store     Store
-	Projector Projector
+	Config   *rest.Config
+	Services services.Map
+	// LabelPrefix is the domain of the managed label and the release-ID
+	// annotation; DefaultLabelPrefix when empty.
+	LabelPrefix string
+	Store       Store
+	Projector   Projector
 	// Notify is called after an event is stored and projected.
 	Notify     func(ctx context.Context, eventID int64, outcomes []releases.Outcome)
 	Logger     *slog.Logger
@@ -96,6 +99,11 @@ type Watcher struct {
 	observed *prometheus.CounterVec
 	synced   prometheus.Gauge
 	syncedAt atomic.Pointer[time.Time]
+}
+
+// labels returns the label and annotation keys of the configured prefix.
+func (w *Watcher) labels() Labels {
+	return NewLabels(w.opts.LabelPrefix)
 }
 
 // SyncedAt returns when the informers completed their initial list.
@@ -162,7 +170,7 @@ func (w *Watcher) Run(ctx context.Context) error {
 		w.opts.Logger.Info("runtime watch idle: no service has a workload")
 		return nil
 	}
-	selector := func(o *metav1.ListOptions) { o.LabelSelector = ManagedLabel + "=true" }
+	selector := func(o *metav1.ListOptions) { o.LabelSelector = w.labels().Selector() }
 
 	var informers []cache.SharedIndexInformer
 	for _, ns := range namespaces {
@@ -211,7 +219,7 @@ func (w *Watcher) Run(ctx context.Context) error {
 	for _, inf := range informers {
 		go inf.Run(ctx.Done())
 	}
-	w.opts.Logger.Info("runtime watch starting", "namespaces", namespaces, "selector", ManagedLabel+"=true",
+	w.opts.Logger.Info("runtime watch starting", "namespaces", namespaces, "selector", w.labels().Selector(),
 		"resync", w.opts.Resync.String())
 
 	synced := make([]cache.InformerSynced, len(informers))
@@ -288,10 +296,10 @@ func (w *Watcher) handle(ctx context.Context, c change) {
 	switch obj := c.obj.(type) {
 	case *appsv1.Deployment:
 		kind = "deployment"
-		ev, err = DeploymentEvent(obj, c.deleted, now)
+		ev, err = DeploymentEvent(obj, w.labels(), c.deleted, now)
 	case *appsv1.ReplicaSet:
 		kind = "replicaset"
-		ev, err = ReplicaSetEvent(obj, c.deleted, now)
+		ev, err = ReplicaSetEvent(obj, w.labels(), c.deleted, now)
 	case *corev1.Pod:
 		kind = "pod"
 		ev, err = PodEvent(obj, c.deleted, now)

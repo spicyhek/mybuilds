@@ -57,7 +57,7 @@ pending until the next sync, which ends it `unknown`.
 
 ### Without a release-id annotation
 
-If the new pods carry no `mybuilds.brendanmanley.com/release-id` annotation,
+If the new pods carry no `<prefix>/release-id` annotation ([`runtime.md`](runtime.md)),
 there is no `X-Release-ID` to expect, and Verify is skipped.
 
 ## Deployed together

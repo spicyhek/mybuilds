@@ -5,6 +5,15 @@ mybuilds follows [Semantic Versioning](https://semver.org/); README.md (Versioni
 rules to the merged pull requests in order, and are not tagged. Until 1.11.0 the build reported its image tag
 (`sha-...`) as its version.
 
+## 1.14.0 (2026-12-04)
+
+- The image no longer has a built-in service map. A deployment names its map with `MYBUILDS_SERVICES_FILE`; without
+  one, mybuilds logs a warning at startup and tracks nothing. Fixture mode without a map file uses the fixtures' own
+  map, `internal/services/fixtures.json`, as do the tests.
+- `MYBUILDS_LABEL_PREFIX` sets the domain of the `<prefix>/managed=true` label that selects watched workloads and of
+  the `<prefix>/release-id` annotation. It defaults to `mybuilds.brendanmanley.com`, so existing manifests keep
+  working; an invalid prefix stops startup.
+
 ## 1.13.0 (2026-11-29)
 
 - Application releases show their source commit's subject line and author, from the GitHub `workflow_run` webhook's

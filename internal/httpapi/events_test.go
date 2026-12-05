@@ -25,7 +25,7 @@ import (
 func TestReleaseEventsRecordAndReplay(t *testing.T) {
 	const id = fixtures.RecordedRelease
 	_, store := newTestServer(t)
-	svcs, err := services.Load("")
+	svcs, err := services.Fixtures()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestReleaseEventsRecordAndReplay(t *testing.T) {
 
 func TestReleaseEventsOfUnknownRelease(t *testing.T) {
 	_, store := newTestServer(t)
-	svcs, _ := services.Load("")
+	svcs, _ := services.Fixtures()
 	h := New(Options{Store: store, Metrics: NewMetrics(prometheus.NewRegistry(), "test"), Projector: releases.NewProjector(store, svcs, nil)})
 	if rec := get(t, h, "/api/v1/releases/personal-site/0000000/production/1/events"); rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", rec.Code)
