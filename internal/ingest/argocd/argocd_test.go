@@ -11,7 +11,7 @@ import (
 const revision = "89abcdef0123456789abcdef0123456789abcdef"
 
 func TestConfigReleaseKeys(t *testing.T) {
-	svcs, err := services.Load("")
+	svcs, err := services.Fixtures()
 	if err != nil {
 		t.Fatal(err)
 	}

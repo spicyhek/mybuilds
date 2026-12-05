@@ -15,11 +15,11 @@ const degradedBody = `{"status":"degraded","generated_at":"2026-11-18T00:13:55.4
 	`"ingest_enabled":true,"warnings":["The operational v2 model is unavailable; flows are stored as unvalidated until it recovers."]}`
 
 // TestMynidsDegradedHealthEndsVerifyDegraded uses mynids' own verify entry
-// from the built-in service map (plan section 8.9, M5): every check of a
+// from the fixtures service map (plan section 8.9, M5): every check of a
 // degraded body resets the count, and when the window closes Verify is
 // degraded rather than succeeded or failed. The warnings are not stored.
 func TestMynidsDegradedHealthEndsVerifyDegraded(t *testing.T) {
-	m, err := services.Load("")
+	m, err := services.Fixtures()
 	if err != nil {
 		t.Fatal(err)
 	}

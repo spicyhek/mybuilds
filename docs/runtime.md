@@ -8,7 +8,10 @@ stage is projected from those events. See the plan, sections 8.4 and 8.7.
 
 `internal/kube` runs one informer each for Deployments, ReplicaSets and Pods
 in every namespace named by the service map's `workload` entries, filtered by
-the label `mybuilds.brendanmanley.com/managed=true`:
+the label `<prefix>/managed=true`. The prefix is `MYBUILDS_LABEL_PREFIX`,
+`mybuilds.brendanmanley.com` when unset; the release-ID annotation,
+`<prefix>/release-id`, uses the same one. Set it to a domain you control
+and label your workloads to match:
 
 ```json
 "workload": { "namespace": "default", "deployment": "personal-site" }

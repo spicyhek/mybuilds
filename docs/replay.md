@@ -140,4 +140,5 @@ A projector change that alters a recorded release fails the test with the
 first differing line. If the change is intended, rerun with `-update` and
 review the snapshot's diff: the frame lines show which states moved, and
 the release shows the final steps and summaries. The service map is the
-built-in one, so a change to it can change a snapshot too.
+fixtures one, `internal/services/fixtures.json`, so a change to it can
+change a snapshot too.

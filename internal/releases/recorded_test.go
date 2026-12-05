@@ -104,7 +104,7 @@ func replayRecording(t *testing.T, file string) snapshot {
 			t.Fatal(err)
 		}
 	}
-	svcs, err := services.Load("")
+	svcs, err := services.Fixtures()
 	if err != nil {
 		t.Fatal(err)
 	}

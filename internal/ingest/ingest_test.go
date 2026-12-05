@@ -48,7 +48,7 @@ func newEnv(t *testing.T, secrets ingest.Secrets) *env {
 	if _, err := store.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
-	svcs, err := services.Load("")
+	svcs, err := services.Fixtures()
 	if err != nil {
 		t.Fatal(err)
 	}

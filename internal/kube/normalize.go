@@ -1,7 +1,7 @@
 // Package kube is the read-only runtime watch (plan section 8.4): informers on
-// the Deployments, ReplicaSets and Pods labeled
-// mybuilds.brendanmanley.com/managed=true, whose changes become stored events
-// for the Rollout stage.
+// the Deployments, ReplicaSets and Pods labeled <prefix>/managed=true, whose
+// changes become stored events for the Rollout stage. The prefix is
+// MYBUILDS_LABEL_PREFIX, DefaultLabelPrefix when unset.
 package kube
 
 import (
@@ -20,16 +20,46 @@ import (
 	"github.com/spicyhek/mybuilds/internal/events"
 )
 
-// Labels and annotations.
+// DefaultLabelPrefix is the label and annotation domain when
+// MYBUILDS_LABEL_PREFIX is unset. It is the one the original deployment's
+// manifests use.
+const DefaultLabelPrefix = "mybuilds.brendanmanley.com"
+
+// Kubernetes' own labels and annotations.
 const (
-	ManagedLabel        = "mybuilds.brendanmanley.com/managed"
-	releaseIDAnnotation = "mybuilds.brendanmanley.com/release-id"
-	revisionAnnotation  = "deployment.kubernetes.io/revision"
-	podTemplateHash     = "pod-template-hash"
+	revisionAnnotation = "deployment.kubernetes.io/revision"
+	podTemplateHash    = "pod-template-hash"
 )
 
+// Labels are mybuilds' label and annotation keys under one prefix.
+type Labels struct {
+	// Managed marks the Deployments, ReplicaSets and Pods the watch reads,
+	// with the value "true".
+	Managed string
+	// ReleaseID is the pod template annotation that names the release a
+	// workload runs.
+	ReleaseID string
+}
+
+// NewLabels returns the keys under prefix, or under DefaultLabelPrefix when
+// prefix is empty.
+func NewLabels(prefix string) Labels {
+	if prefix == "" {
+		prefix = DefaultLabelPrefix
+	}
+	return Labels{Managed: prefix + "/managed", ReleaseID: prefix + "/release-id"}
+}
+
+// DefaultLabels are the keys under DefaultLabelPrefix.
+var DefaultLabels = NewLabels("")
+
+// Selector is the label selector of the watched objects.
+func (l Labels) Selector() string {
+	return l.Managed + "=true"
+}
+
 // DeploymentEvent normalizes a Deployment.
-func DeploymentEvent(d *appsv1.Deployment, deleted bool, now time.Time) (*events.Event, error) {
+func DeploymentEvent(d *appsv1.Deployment, l Labels, deleted bool, now time.Time) (*events.Event, error) {
 	p := events.Deployment{
 		Namespace:           d.Namespace,
 		Name:                d.Name,
@@ -44,7 +74,7 @@ func DeploymentEvent(d *appsv1.Deployment, deleted bool, now time.Time) (*events
 		AvailableReplicas:   d.Status.AvailableReplicas,
 		UnavailableReplicas: d.Status.UnavailableReplicas,
 		Images:              images(d.Spec.Template.Spec.Containers),
-		ReleaseID:           d.Spec.Template.Annotations[releaseIDAnnotation],
+		ReleaseID:           d.Spec.Template.Annotations[l.ReleaseID],
 		Deleted:             deleted,
 	}
 	for _, c := range d.Status.Conditions {
@@ -62,7 +92,7 @@ func DeploymentEvent(d *appsv1.Deployment, deleted bool, now time.Time) (*events
 
 // ReplicaSetEvent normalizes a ReplicaSet. It returns nil for one that no
 // Deployment owns.
-func ReplicaSetEvent(rs *appsv1.ReplicaSet, deleted bool, now time.Time) (*events.Event, error) {
+func ReplicaSetEvent(rs *appsv1.ReplicaSet, l Labels, deleted bool, now time.Time) (*events.Event, error) {
 	owner := ownerName(rs.OwnerReferences, "Deployment")
 	if owner == "" {
 		return nil, nil
@@ -81,7 +111,7 @@ func ReplicaSetEvent(rs *appsv1.ReplicaSet, deleted bool, now time.Time) (*event
 		ReadyReplicas:     rs.Status.ReadyReplicas,
 		AvailableReplicas: rs.Status.AvailableReplicas,
 		Images:            images(rs.Spec.Template.Spec.Containers),
-		ReleaseID:         rs.Spec.Template.Annotations[releaseIDAnnotation],
+		ReleaseID:         rs.Spec.Template.Annotations[l.ReleaseID],
 		Deleted:           deleted,
 	}
 	return newEvent(events.TypeReplicaSet, p.UID, rs.Namespace+"/"+owner, p, now)

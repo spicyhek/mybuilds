@@ -233,7 +233,7 @@ func TestStaticAndSPAFallback(t *testing.T) {
 
 func TestIngestionRoutes(t *testing.T) {
 	_, store := newTestServer(t)
-	svcs, err := services.Load("")
+	svcs, err := services.Fixtures()
 	if err != nil {
 		t.Fatal(err)
 	}

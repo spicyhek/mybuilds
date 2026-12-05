@@ -73,7 +73,7 @@ type streamEnv struct {
 func newStreamServer(t *testing.T) streamEnv {
 	t.Helper()
 	_, store := newTestServer(t)
-	svcs, err := services.Load("")
+	svcs, err := services.Fixtures()
 	if err != nil {
 		t.Fatal(err)
 	}

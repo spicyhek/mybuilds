@@ -125,7 +125,8 @@ health endpoints to the Go server on :8080.
 | `MYBUILDS_VERIFIER` | `auto` | `auto` checks public URLs unless in fixture mode; `off` disables it |
 | `MYBUILDS_GITHUB_TOKEN` | unset | Read-only token for following running jobs' steps; see [`docs/ingestion.md`](docs/ingestion.md#following-steps-of-running-jobs) |
 | `MYBUILDS_JOB_POLLER` | `auto` | `auto` polls running jobs when the token is set and not in fixture mode; `off` disables it |
-| `MYBUILDS_SERVICES_FILE` | built-in | Service map JSON; the built-in one is `internal/services/services.json` |
+| `MYBUILDS_SERVICES_FILE` | unset | Service map JSON: the services to track. Unset, nothing is tracked (a warning is logged), except in fixture mode, which uses `internal/services/fixtures.json` |
+| `MYBUILDS_LABEL_PREFIX` | `mybuilds.brendanmanley.com` | Domain of the `<prefix>/managed=true` label that selects watched workloads and of the `<prefix>/release-id` annotation; see [`docs/runtime.md`](docs/runtime.md) |
 
 An ingestion endpoint whose secret is unset answers `503`. Secrets are never
 logged.
