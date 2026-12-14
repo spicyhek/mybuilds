@@ -1,5 +1,5 @@
 import type { Release, Stage } from "../api";
-import { STATE_LABEL, stageLabel, stageTimer, waitingStage } from "../format";
+import { STATE_LABEL, stageCaption, stageLabel, stageTimer, waitingStage } from "../format";
 import { StateIcon } from "./Icons";
 
 interface Props {
@@ -83,15 +83,17 @@ function PipelineNode({
   );
 }
 
-/** Seven small squares for the release list. */
+/** The release list's pipeline: a segment per stage, and a caption naming the one that matters. */
 export function MiniPipeline({ release }: { release: Release }) {
+  const caption = stageCaption(release);
   return (
-    <div className="mini" aria-label={release.stages.map((s) => `${stageLabel(s.key)} ${STATE_LABEL[s.state]}`).join(", ")}>
-      {release.stages.map((st) => (
-        <span key={st.key} className={`seg s-${st.state}`} title={`${stageLabel(st.key)}: ${STATE_LABEL[st.state]}`}>
-          <StateIcon state={st.state} />
-        </span>
-      ))}
-    </div>
+    <>
+      <div className="mini" role="img" aria-label={release.stages.map((s) => `${stageLabel(s.key)} ${STATE_LABEL[s.state]}`).join(", ")}>
+        {release.stages.map((st) => (
+          <span key={st.key} className={`seg s-${st.state}`} title={`${stageLabel(st.key)}: ${STATE_LABEL[st.state]}`} />
+        ))}
+      </div>
+      <span className={`mini-cap s-${caption.state}`}>{caption.text}</span>
+    </>
   );
 }
