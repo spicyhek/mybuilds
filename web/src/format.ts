@@ -150,6 +150,28 @@ export function waitingStage(r: Release): Stage | null {
   return r.stages[next.position - 2]?.state === "succeeded" ? next : null;
 }
 
+/**
+ * The release list's caption: the running stage, else the one that went
+ * wrong, else a count. Skipped stages are counted apart from passed ones.
+ */
+export function stageCaption(r: Release): { text: string; state: State } {
+  const total = r.stages.length;
+  const running = r.stages.find((s) => s.state === "running");
+  if (running) return { text: `${stageLabel(running.key)} · ${running.position} of ${total}`, state: "running" };
+  for (const state of ["failed", "degraded", "unknown"] as const) {
+    const st = r.stages.find((s) => s.state === state);
+    if (st) return { text: `${stageLabel(st.key)} ${STATE_LABEL[state].toLowerCase()}`, state };
+  }
+  const waiting = waitingStage(r);
+  if (waiting) return { text: `Waiting for ${stageLabel(waiting.key)}`, state: "running" };
+
+  const passed = r.stages.filter((s) => s.state === "succeeded").length;
+  const skipped = r.stages.filter((s) => s.state === "skipped").length;
+  if (passed === total) return { text: `All ${total} stages`, state: "succeeded" };
+  if (skipped > 0 && passed + skipped === total) return { text: `${passed} passed, ${skipped} skipped`, state: "skipped" };
+  return { text: `${passed} of ${total} stages`, state: "pending" };
+}
+
 function waitingOn(r: Release, st: Stage): string | null {
   switch (st.key) {
     case "reconcile":
