@@ -133,7 +133,7 @@ are most likely to change:
 | `branch` | `main` | The branch Argo CD syncs. |
 | `namespace` | `default` | The Deployment's namespace. |
 | `container` | none | The container that gets the release ID in `release-id-env` (`RELEASE_ID`). |
-| `label-prefix` | `mybuilds.brendanmanley.com` | Must match the instance's `MYBUILDS_LABEL_PREFIX`. |
+| `label-prefix` | `mybuilds.brendanmanley.com` | Must match the instance's `MYBUILDS_LABEL_PREFIX`, which is `labelPrefix` in the Helm chart (default `mybuilds`). |
 | `subject` | `Deploy <service> sha-<sha>` | The GitOps commit's subject; in `pull-request` mode the squash commit adds ` (#<number>)`. |
 | `before-commit` | none | Bash run in the GitOps checkout before the commit. |
 

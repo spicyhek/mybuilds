@@ -1,0 +1,69 @@
+# Every option on, for lint and schema checks.
+image:
+  digest: sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+labelPrefix: delivery.example.org
+releaseId: mybuilds/0123456/production/7
+trackSelf: true
+logLevel: debug
+ingestSecret: delivery-secrets
+services:
+  - name: web
+    environment: production
+    repository: example/web
+    workflow: .github/workflows/release.yml
+    branch: main
+    argocd_application: web
+    gitops_repository: example/gitops
+    gitops_path: apps/web
+    artifact: ghcr.io/example/web
+    jobs:
+      build: { stage: build, from_step: [{ step: Push image, stage: publish }] }
+      bump-gitops: { stage: gitops }
+    workload: { namespace: web, deployment: web }
+    verify:
+      url: https://web.example.org/healthz
+      max_latency_ms: 3000
+      health_body: { field: status, value: ok }
+  - name: api
+    environment: staging
+    repository: example/api
+    workflow: .github/workflows/deploy.yml
+    branch: develop
+    workload: { namespace: api, deployment: api-server }
+  - name: mybuilds
+    environment: production
+    repository: spicyhek/mybuilds
+    workflow: .github/workflows/release.yml
+    branch: main
+    workload: { namespace: mybuilds, deployment: mybuilds }
+runtimeWatch:
+  enabled: true
+  extraNamespaces: [web, batch]
+verifier:
+  enabled: false
+sqs:
+  enabled: true
+  existingSecret: delivery-sqs
+persistence:
+  storageClass: fast
+  size: 5Gi
+litestream:
+  enabled: true
+  existingSecret: delivery-backup
+  config:
+    dbs:
+      - path: /data/mybuilds.db
+        replica: { type: s3, bucket: backups, path: mybuilds, region: us-east-1 }
+serviceAccount:
+  annotations: { eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/mybuilds" }
+ingress:
+  enabled: true
+  className: nginx
+  annotations: { cert-manager.io/cluster-issuer: letsencrypt }
+  host: mybuilds.example.org
+  tls: [{ secretName: mybuilds-tls, hosts: [mybuilds.example.org] }]
+podAnnotations: { prometheus.io/scrape: "true" }
+podLabels: { team: platform }
+nodeSelector: { kubernetes.io/arch: arm64 }
+tolerations: [{ key: dedicated, operator: Equal, value: tools, effect: NoSchedule }]
+extraEnv: [{ name: TZ, value: UTC }]

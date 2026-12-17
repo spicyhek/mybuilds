@@ -90,6 +90,34 @@ jobs:
       - name: Test actions
         run: bash actions/bump-gitops/test.sh
 
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.22.2
+
+      # Lints the chart strictly with its defaults and each test values file,
+      # renders it, and checks every manifest against the Kubernetes schemas
+      # of the oldest supported version (Chart.yaml kubeVersion).
+      - name: Test chart
+        run: |
+          set -euo pipefail
+          chart=charts/mybuilds
+          app_version="$(sed -n 's/^appVersion: *"\(.*\)"$/\1/p' "${chart}/Chart.yaml")"
+          if [ "${app_version}" != "$(tr -d '[:space:]' < VERSION)" ]; then
+            echo "::error::${chart}/Chart.yaml appVersion ${app_version} is not VERSION $(cat VERSION)"
+            exit 1
+          fi
+          go install github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0
+          for values in "" "${chart}"/ci/*-values.yaml; do
+            args=()
+            [ -z "${values}" ] || args=(--values "${values}")
+            echo "::group::${values:-defaults}"
+            helm lint --strict "${chart}" "${args[@]}"
+            helm template mybuilds "${chart}" --namespace mybuilds "${args[@]}" |
+              "$(go env GOPATH)/bin/kubeconform" -strict -summary -kubernetes-version 1.29.0
+            echo "::endgroup::"
+          done
+
       - name: Test Worker
         working-directory: worker
         run: |
@@ -118,7 +146,9 @@ jobs:
 
       - name: Set release ID
         id: release
-        run: echo "id=mybuilds/${GITHUB_SHA::7}/production/${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "id=mybuilds/${GITHUB_SHA::7}/production/${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "version=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -187,6 +217,7 @@ jobs:
           tags: |
             ${{ env.IMAGE_NAME }}:latest
             ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
+            ${{ env.IMAGE_NAME }}:${{ steps.release.outputs.version }}
           platforms: linux/amd64,linux/arm64
 
       - name: Resolve digest
@@ -266,6 +297,62 @@ jobs:
           gitops-repository: ${{ steps.bump.outputs.gitops-repository }}
           gitops-sha: ${{ steps.bump.outputs.gitops-sha }}
           superseded-by: ${{ steps.bump.outputs.superseded-by }}
+
+  # Publishes each new chart version to ghcr.io/spicyhek/charts/mybuilds
+  # (charts/mybuilds/README.md). A version already in the registry is left
+  # alone, so only a Chart.yaml version bump publishes. The chart's default
+  # image, appVersion, must already be pushed: by this run's build job or an
+  # earlier one.
+  publish-chart:
+    needs: [test, build]
+    if: >-
+      always() && github.event_name == 'push' &&
+      needs.test.result == 'success' && needs.build.result != 'failure' && needs.build.result != 'cancelled'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    env:
+      CHART: charts/mybuilds
+      REGISTRY: oci://ghcr.io/spicyhek/charts
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.22.2
+
+      - name: Publish chart
+        env:
+          GH_ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^version: *//p' "${CHART}/Chart.yaml")"
+          app_version="$(sed -n 's/^appVersion: *"\(.*\)"$/\1/p' "${CHART}/Chart.yaml")"
+          printf '%s' "${GH_TOKEN}" | helm registry login ghcr.io --username "${GH_ACTOR}" --password-stdin
+          printf '%s' "${GH_TOKEN}" | docker login ghcr.io --username "${GH_ACTOR}" --password-stdin
+
+          if helm show chart "${REGISTRY}/mybuilds" --version "${version}" > /dev/null 2>&1; then
+            echo "Chart ${version} is already published"
+            exit 0
+          fi
+          if ! docker manifest inspect "${IMAGE_NAME}:${app_version}" > /dev/null; then
+            echo "::error::${IMAGE_NAME}:${app_version}, the chart's default image, is not pushed"
+            exit 1
+          fi
+
+          helm package "${CHART}" --destination dist
+          helm push "dist/mybuilds-${version}.tgz" "${REGISTRY}"
+          {
+            echo "### mybuilds chart ${version} published"
+            echo "\`${REGISTRY}/mybuilds --version ${version}\` (app ${app_version})"
+          } >> "${GITHUB_STEP_SUMMARY}"
 
   # The ingestion buffer's receiver (docs/buffer.md). CLOUDFLARE_API_TOKEN
   # is a token with Workers Scripts and Workers Routes edit on the account

@@ -1,0 +1,232 @@
+{{- include "mybuilds.validate" . }}
+{{- $fullname := include "mybuilds.fullname" . }}
+{{- $servicesConfigMap := include "mybuilds.servicesConfigMap" . }}
+{{- $managed := printf "%s/managed" .Values.labelPrefix }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mybuilds.labels" . | nindent 4 }}
+    {{- if .Values.trackSelf }}
+    {{ $managed }}: "true"
+    {{- end }}
+spec:
+  # SQLite has one writer, and the old pod must release the database (and
+  # Litestream its replica position) before the new one opens it.
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "mybuilds.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "mybuilds.selectorLabels" . | nindent 8 }}
+        {{- if .Values.trackSelf }}
+        {{ $managed }}: "true"
+        {{- end }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        {{- if and .Values.services (not .Values.existingServicesConfigMap) }}
+        # A changed service map restarts the pod, which reads it at startup.
+        checksum/services: {{ include "mybuilds.servicesJSON" . | sha256sum }}
+        {{- end }}
+        {{- if .Values.litestream.enabled }}
+        checksum/litestream: {{ toYaml .Values.litestream.config | sha256sum }}
+        {{- end }}
+        {{- if .Values.releaseId }}
+        {{ .Values.labelPrefix }}/release-id: {{ .Values.releaseId | quote }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "mybuilds.serviceAccountName" . }}
+      # The token is mounted into the mybuilds container only, below, so
+      # the Litestream containers have no API access.
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- if .Values.litestream.enabled }}
+      {{- $litestreamImage := include "mybuilds.imageRef" (dict "image" .Values.litestream.image "appVersion" "latest") }}
+      initContainers:
+        # Restores the database from the replica when the volume is empty,
+        # such as after the node's disk is replaced.
+        - name: litestream-restore
+          image: {{ $litestreamImage }}
+          imagePullPolicy: {{ .Values.litestream.image.pullPolicy }}
+          args: [restore, -config, /etc/litestream/litestream.yml, -if-db-not-exists, -if-replica-exists, /data/mybuilds.db]
+          {{- include "mybuilds.litestreamContainer" . | nindent 10 }}
+        # Native sidecar: starts before the app and stops after it, so the
+        # last WAL frames are shipped on shutdown.
+        - name: litestream
+          image: {{ $litestreamImage }}
+          imagePullPolicy: {{ .Values.litestream.image.pullPolicy }}
+          restartPolicy: Always
+          args: [replicate, -config, /etc/litestream/litestream.yml]
+          {{- include "mybuilds.litestreamContainer" . | nindent 10 }}
+      {{- end }}
+      containers:
+        - name: mybuilds
+          image: {{ include "mybuilds.imageRef" (dict "image" .Values.image "appVersion" .Chart.AppVersion) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: metrics
+              containerPort: 9090
+          env:
+            - name: MYBUILDS_DB_PATH
+              value: /data/mybuilds.db
+            - name: MYBUILDS_LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
+            - name: MYBUILDS_LABEL_PREFIX
+              value: {{ .Values.labelPrefix | quote }}
+            {{- if $servicesConfigMap }}
+            - name: MYBUILDS_SERVICES_FILE
+              value: /etc/mybuilds/services.json
+            {{- end }}
+            {{- if .Values.releaseId }}
+            - name: RELEASE_ID
+              value: {{ .Values.releaseId | quote }}
+            {{- end }}
+            - name: MYBUILDS_RUNTIME_WATCH
+              value: {{ ternary "auto" "off" .Values.runtimeWatch.enabled | quote }}
+            - name: MYBUILDS_VERIFIER
+              value: {{ ternary "auto" "off" .Values.verifier.enabled | quote }}
+            {{- range list "MYBUILDS_GITHUB_WEBHOOK_SECRET" "MYBUILDS_CI_EVENT_SECRET" "MYBUILDS_ARGOCD_TOKEN" "MYBUILDS_GITHUB_TOKEN" }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mybuilds.ingestSecret" $ }}
+                  key: {{ . }}
+                  optional: true
+            {{- end }}
+            {{- if .Values.sqs.enabled }}
+            {{- range list "MYBUILDS_SQS_QUEUE_URL" "MYBUILDS_SQS_ACCESS_KEY_ID" "MYBUILDS_SQS_SECRET_ACCESS_KEY" "MYBUILDS_SQS_REGION" }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.sqs.existingSecret }}
+                  key: {{ . }}
+                  optional: {{ eq . "MYBUILDS_SQS_REGION" }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            # SQLite spills large sorts to a temp directory.
+            - name: tmp
+              mountPath: /tmp
+            {{- if $servicesConfigMap }}
+            - name: services
+              mountPath: /etc/mybuilds
+              readOnly: true
+            {{- end }}
+            {{- if .Values.runtimeWatch.enabled }}
+            # Where client-go's in-cluster config looks for the token.
+            - name: kube-api-access
+              mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+              readOnly: true
+            {{- end }}
+          securityContext:
+            {{- include "mybuilds.containerSecurityContext" . | nindent 12 }}
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ default (printf "%s-data" $fullname) .Values.persistence.existingClaim }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        {{- if $servicesConfigMap }}
+        - name: services
+          configMap:
+            name: {{ $servicesConfigMap }}
+        {{- end }}
+        {{- if .Values.litestream.enabled }}
+        - name: litestream-config
+          configMap:
+            name: {{ $fullname }}-litestream
+        {{- end }}
+        {{- if .Values.runtimeWatch.enabled }}
+        # The volume automount would create: a short-lived, auto-rotated
+        # token, the cluster CA and the namespace.
+        - name: kube-api-access
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  expirationSeconds: 3607
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
+              - downwardAPI:
+                  items:
+                    - path: namespace
+                      fieldRef:
+                        fieldPath: metadata.namespace
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

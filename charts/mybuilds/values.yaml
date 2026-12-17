@@ -1,0 +1,168 @@
+# Default values for the mybuilds chart. charts/mybuilds/README.md describes
+# each group and how the pieces outside the chart (webhooks, Argo CD
+# Notifications, release workflows) connect to it.
+
+image:
+  repository: ghcr.io/spicyhek/mybuilds
+  # Defaults to the chart's appVersion.
+  tag: ""
+  # sha256:... pins the image and wins over tag.
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# The services mybuilds tracks: the service map, one entry per service, in
+# the same format as MYBUILDS_SERVICES_FILE (mybuilds internal/services).
+# Empty, mybuilds starts, logs a warning and tracks nothing.
+#
+# services:
+#   - name: web
+#     environment: production
+#     repository: example/web
+#     workflow: .github/workflows/release.yml
+#     branch: main
+#     argocd_application: web
+#     gitops_repository: example/gitops
+#     gitops_path: apps/web
+#     artifact: ghcr.io/example/web
+#     jobs:
+#       build:
+#         stage: build
+#         from_step: [{ step: Push image, stage: publish }]
+#       bump-gitops: { stage: gitops }
+#     workload: { namespace: web, deployment: web }
+#     verify: { url: https://web.example.org/healthz }
+services: []
+
+# Use a ConfigMap you manage instead of services. It must hold the map
+# under the key services.json.
+existingServicesConfigMap: ""
+
+# The domain of the <prefix>/managed=true label that marks the workloads
+# the runtime watch reads, and of the <prefix>/release-id annotation. Use a
+# domain you control. Release workflows that use mybuilds' bump-gitops
+# action must pass the same value as label-prefix.
+labelPrefix: mybuilds
+
+# This deployment's own release ID, returned as X-Release-ID on /healthz.
+# Set by a GitOps workflow that releases mybuilds itself; leave empty
+# otherwise.
+releaseId: ""
+
+# Label mybuilds' own Deployment with <prefix>/managed=true, so it can track
+# its own releases. The service map then needs an entry for it.
+trackSelf: false
+
+logLevel: info
+
+# The Secret with the ingestion secrets. Every key is optional; an endpoint
+# whose key is missing answers 503:
+#   MYBUILDS_GITHUB_WEBHOOK_SECRET  POST /hooks/github
+#   MYBUILDS_CI_EVENT_SECRET        POST /api/v1/ci-events
+#   MYBUILDS_ARGOCD_TOKEN           POST /hooks/argocd
+#   MYBUILDS_GITHUB_TOKEN           read-only token for following job steps
+# The chart never creates it, so no secret has to live in Git. Defaults to
+# <release name>-ingest.
+ingestSecret: ""
+
+# Read-only watch of the Deployments, ReplicaSets and Pods of the services'
+# workloads, for the Rollout stage. The chart creates a Role and RoleBinding
+# in each workload namespace of the service map, plus extraNamespaces.
+# Without it, releases stop at Reconcile.
+runtimeWatch:
+  enabled: true
+  extraNamespaces: []
+
+# Public checks of each service's verify URL after Rollout.
+verifier:
+  enabled: true
+
+# The off-cluster ingestion buffer's consumer (mybuilds docs/buffer.md).
+sqs:
+  enabled: false
+  # A Secret with MYBUILDS_SQS_QUEUE_URL, MYBUILDS_SQS_ACCESS_KEY_ID and
+  # MYBUILDS_SQS_SECRET_ACCESS_KEY, and optionally MYBUILDS_SQS_REGION.
+  existingSecret: ""
+
+# mybuilds keeps everything in one SQLite file. Without persistence it is
+# lost when the pod is replaced.
+persistence:
+  enabled: true
+  existingClaim: ""
+  # Empty uses the cluster's default StorageClass.
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 1Gi
+
+# Litestream replicates the database to object storage and restores it into
+# an empty volume. It runs as a native sidecar (Kubernetes 1.29 or later).
+litestream:
+  enabled: false
+  image:
+    repository: litestream/litestream
+    tag: "0.5.17"
+    digest: ""
+    pullPolicy: IfNotPresent
+  # The Litestream configuration. The database is at /data/mybuilds.db.
+  #   dbs:
+  #     - path: /data/mybuilds.db
+  #       replica:
+  #         type: s3
+  #         bucket: my-backups
+  #         path: mybuilds
+  #         region: us-east-1
+  config: {}
+  # A Secret whose keys become the Litestream containers' environment,
+  # such as AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.
+  existingSecret: ""
+  resources:
+    requests:
+      cpu: 10m
+      memory: 48Mi
+    limits:
+      cpu: 200m
+      memory: 96Mi
+
+serviceAccount:
+  create: true
+  # Defaults to the release's full name.
+  name: ""
+  annotations: {}
+
+service:
+  type: ClusterIP
+  port: 80
+  # The /metrics port. Keep it off public routes.
+  metricsPort: 9090
+
+# Routes the UI, the API and the ingestion endpoints. GitHub and the
+# release workflows must reach /hooks/github and /api/v1/ci-events.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: mybuilds.example.org
+  tls: []
+  #  - secretName: mybuilds-tls
+  #    hosts: [mybuilds.example.org]
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 48Mi
+  limits:
+    cpu: 500m
+    memory: 160Mi
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Extra environment variables for the mybuilds container.
+extraEnv: []

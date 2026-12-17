@@ -1,0 +1,41 @@
+{{- if .Values.runtimeWatch.enabled }}
+{{- $fullname := include "mybuilds.fullname" . }}
+{{- range $namespace := splitList "\n" (include "mybuilds.watchNamespaces" .) }}
+{{- if $namespace }}
+# Read-only access for the runtime watch in {{ $namespace }}. The watch asks
+# only for objects labeled {{ $.Values.labelPrefix }}/managed=true, but RBAC
+# cannot filter by label, so the Role covers the namespace.
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $fullname }}-runtime-watch
+  namespace: {{ $namespace }}
+  labels:
+    {{- include "mybuilds.labels" $ | nindent 4 }}
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $fullname }}-runtime-watch
+  namespace: {{ $namespace }}
+  labels:
+    {{- include "mybuilds.labels" $ | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "mybuilds.serviceAccountName" $ }}
+    namespace: {{ $.Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $fullname }}-runtime-watch
+{{- end }}
+{{- end }}
+{{- end }}
