@@ -1,0 +1,23 @@
+mybuilds {{ .Chart.AppVersion }} is installed as {{ include "mybuilds.fullname" . }} in {{ .Release.Namespace }}.
+{{- if .Values.ingress.enabled }}
+
+UI and API: http{{ if .Values.ingress.tls }}s{{ end }}://{{ .Values.ingress.host }}/
+{{- else }}
+
+No ingress is enabled. To open the UI locally:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "mybuilds.fullname" . }} 8080:{{ .Values.service.port }}
+and visit http://localhost:8080/. GitHub and your release workflows need a
+public route to /hooks/github and /api/v1/ci-events.
+{{- end }}
+{{- if not (include "mybuilds.servicesConfigMap" .) }}
+
+WARNING: the service map is empty, so mybuilds tracks nothing. Add your
+services under `services:`.
+{{- end }}
+
+Next steps (charts/mybuilds/README.md in the mybuilds repository):
+  1. Create the Secret {{ include "mybuilds.ingestSecret" . }} with the ingestion secrets.
+  2. Add a GitHub webhook (Workflow runs and Workflow jobs) to each tracked repository.
+  3. Subscribe each service's Argo CD Application to the mybuilds notifications.
+  4. Label each workload {{ .Values.labelPrefix }}/managed=true.
+  5. Report releases with spicyhek/mybuilds/actions/report@v1.

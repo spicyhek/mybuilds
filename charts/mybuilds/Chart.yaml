@@ -1,0 +1,22 @@
+apiVersion: v2
+name: mybuilds
+description: >-
+  Self-hosted delivery tracking for Argo CD and Kubernetes. Follows each
+  release from commit to image to GitOps commit to running pods to a
+  verified public response, each stage backed by its own evidence.
+type: application
+# The chart's own version. Bump it with every change to the chart; CI
+# publishes each new version once.
+version: 0.1.0
+# The mybuilds version the chart runs by default, the image tag. CI checks
+# that it matches VERSION.
+appVersion: "1.16.0"
+kubeVersion: ">=1.29.0-0"
+home: https://github.com/spicyhek/mybuilds
+sources:
+  - https://github.com/spicyhek/mybuilds
+keywords:
+  - argocd
+  - gitops
+  - delivery
+  - deployments

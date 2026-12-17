@@ -1,0 +1,17 @@
+# The least a real install sets: one service and an ingress.
+services:
+  - name: web
+    environment: production
+    repository: example/web
+    workflow: .github/workflows/release.yml
+    branch: main
+    argocd_application: web
+    jobs:
+      build: { stage: build, from_step: [{ step: Push image, stage: publish }] }
+      bump-gitops: { stage: gitops }
+    workload: { namespace: web, deployment: web }
+    verify: { url: https://web.example.org/healthz }
+ingress:
+  enabled: true
+  className: nginx
+  host: mybuilds.example.org

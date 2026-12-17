@@ -39,6 +39,7 @@ internal/fixtures      sample releases and the recorded release replayed in fixt
 web/                   React + TypeScript frontend (Vite); dist/ is embedded into the binary
 worker/                Cloudflare Worker: the ingestion buffer's receiver
 actions/               GitHub Actions for tracked repositories: report, bump-gitops
+charts/mybuilds/       Helm chart for installing mybuilds on another cluster
 docs/ingestion.md      the three ingestion contracts
 docs/runtime.md        the runtime watch and the Rollout stage
 docs/verification.md   the verifier and the Verify stage
@@ -78,6 +79,14 @@ Rollout evidence is attributed through Argo CD, not through pod annotations:
 a release owns its workload's runtime events from the sync of its GitOps
 commit until the Application's next sync. See
 [`docs/runtime.md`](docs/runtime.md).
+
+## Install on your cluster
+
+[`charts/mybuilds`](charts/mybuilds/README.md) installs mybuilds with Helm
+or as an Argo CD Application, from `oci://ghcr.io/spicyhek/charts/mybuilds`.
+Its README covers the values and connecting your services: the ingest
+Secret, GitHub webhooks, Argo CD Notifications, workload labels and the
+release workflow actions ([`docs/actions.md`](docs/actions.md)).
 
 ## Run locally
 

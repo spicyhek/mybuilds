@@ -5,6 +5,16 @@ mybuilds follows [Semantic Versioning](https://semver.org/); README.md (Versioni
 rules to the merged pull requests in order, and are not tagged. Until 1.11.0 the build reported its image tag
 (`sha-...`) as its version.
 
+## 1.16.0 (unreleased)
+
+- A Helm chart, `charts/mybuilds` ([README](charts/mybuilds/README.md)), published to
+  `oci://ghcr.io/spicyhek/charts/mybuilds`, installs mybuilds with Helm or as an Argo CD Application. The service map,
+  label prefix, ingress, persistence, runtime watch, verifier, Litestream and the SQS consumer are values; a schema
+  rejects unknown keys and wrong types. `extras/argocd-notifications-cm.yaml` holds the Argo CD Notifications settings
+  to merge into a cluster's own. CI lints and renders the chart with every test values file, checks the manifests
+  against the Kubernetes 1.29 schemas, and publishes each new chart version.
+- Images are also tagged with their version (`ghcr.io/spicyhek/mybuilds:1.16.0`), the chart's default image.
+
 ## 1.15.0 (2026-12-16)
 
 - Two GitHub Actions for tracked repositories, `actions/report` and `actions/bump-gitops`
