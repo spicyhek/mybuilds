@@ -5,6 +5,19 @@ mybuilds follows [Semantic Versioning](https://semver.org/); README.md (Versioni
 rules to the merged pull requests in order, and are not tagged. Until 1.11.0 the build reported its image tag
 (`sha-...`) as its version.
 
+## 1.15.0 (2026-12-16)
+
+- Two GitHub Actions for tracked repositories, `actions/report` and `actions/bump-gitops`
+  ([docs/actions.md](docs/actions.md)). `report` builds, signs and sends a `release.published`, `gitops.updated` or
+  `gitops.superseded` event and never fails the release by default. `bump-gitops` pins the image digest in a
+  kustomization, writes the release-ID patch, and commits with a `Release-Id:` trailer, pushed or through a squash-merged
+  pull request, skipping a superseded release; `before-commit` adds other files to the same commit. Other repositories
+  use them as `spicyhek/mybuilds/actions/...@v1`.
+- mybuilds' own release workflow uses both actions instead of its inline steps, so each release tests them.
+- The release list shows each pipeline as a thin segmented bar with a caption, instead of a row of squares. The caption
+  names the stage that is running, awaited, failed, degraded or unknown, and otherwise counts the stages, with skipped
+  ones counted apart from passed ones.
+
 ## 1.14.0 (2026-12-04)
 
 - The image no longer has a built-in service map. A deployment names its map with `MYBUILDS_SERVICES_FILE`; without

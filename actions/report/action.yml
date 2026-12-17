@@ -1,0 +1,74 @@
+name: Report to mybuilds
+description: >-
+  Sends one signed CI event (release.published, gitops.updated or
+  gitops.superseded) to a mybuilds instance. Reporting never fails the
+  release unless fail-on-error is true.
+author: mybuilds
+
+inputs:
+  url:
+    description: Base URL of the mybuilds instance, such as https://mybuilds.example.org.
+    required: true
+  secret:
+    description: The instance's MYBUILDS_CI_EVENT_SECRET. When it is empty the event is skipped with a warning.
+    required: true
+  type:
+    description: >-
+      release.published, gitops.updated or gitops.superseded. Empty skips the
+      step, so bump-gitops's event output can be passed straight through.
+    required: true
+  release-id:
+    description: <service>/<short sha>/<environment>/<run number>. The service and environment are read from it.
+    required: true
+  artifact:
+    description: release.published. The image name without a tag, such as ghcr.io/owner/app.
+    required: false
+    default: ""
+  artifact-digest:
+    description: release.published. The pushed image's digest, sha256:...
+    required: false
+    default: ""
+  gitops-repository:
+    description: gitops.updated. The GitOps repository, owner/name.
+    required: false
+    default: ""
+  gitops-sha:
+    description: gitops.updated. The commit on the GitOps branch that Argo CD syncs.
+    required: false
+    default: ""
+  superseded-by:
+    description: gitops.superseded, optional. The newer source commit.
+    required: false
+    default: ""
+  source-repository:
+    description: release.published. The source repository, owner/name.
+    required: false
+    default: ${{ github.repository }}
+  source-sha:
+    description: release.published. The full source commit SHA.
+    required: false
+    default: ${{ github.sha }}
+  fail-on-error:
+    description: true fails the step when the event cannot be reported, instead of warning.
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Report ${{ inputs.type }} to mybuilds
+      shell: bash
+      env:
+        MYBUILDS_URL: ${{ inputs.url }}
+        MYBUILDS_CI_EVENT_SECRET: ${{ inputs.secret }}
+        EVENT_TYPE: ${{ inputs.type }}
+        RELEASE_ID: ${{ inputs.release-id }}
+        ARTIFACT: ${{ inputs.artifact }}
+        ARTIFACT_DIGEST: ${{ inputs.artifact-digest }}
+        GITOPS_REPOSITORY: ${{ inputs.gitops-repository }}
+        GITOPS_SHA: ${{ inputs.gitops-sha }}
+        SUPERSEDED_BY: ${{ inputs.superseded-by }}
+        SOURCE_REPOSITORY: ${{ inputs.source-repository }}
+        SOURCE_SHA: ${{ inputs.source-sha }}
+        FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+      run: bash "${GITHUB_ACTION_PATH}/report.sh"
