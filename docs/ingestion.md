@@ -154,8 +154,10 @@ commit is on the source branch. `superseded_by` is optional:
 }
 ```
 
-Sending one from a workflow step. The body is signed exactly as sent, and
-`--retry` is safe because a resend of the same event is a duplicate:
+From a GitHub Actions workflow, the [`report` action](actions.md) builds,
+signs and sends each of these. Sending one by hand from a workflow step
+looks like this. The body is signed exactly as sent, and `--retry` is safe
+because a resend of the same event is a duplicate:
 
 ```bash
 set -euo pipefail

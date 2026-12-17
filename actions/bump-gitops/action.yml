@@ -1,0 +1,159 @@
+name: Bump GitOps for mybuilds
+description: >-
+  Promotes a pushed image by pinning its digest in a kustomization in the
+  GitOps repository, with the release-ID annotations mybuilds reads and a
+  Release-Id trailer on the commit. Pushes straight to the branch, or opens
+  a pull request and squash-merges it. Skips a release whose source branch
+  has moved on.
+author: mybuilds
+
+inputs:
+  repository:
+    description: The GitOps repository, owner/name.
+    required: true
+  path:
+    description: The directory in the GitOps repository that holds the service's kustomization.
+    required: true
+  token:
+    description: >-
+      A token that can push to the GitOps repository (contents: write), and
+      open and merge pull requests in it (pull-requests: write) in
+      pull-request mode.
+    required: true
+  image:
+    description: The image's name as the kustomization's images list names it, such as ghcr.io/owner/app.
+    required: true
+  digest:
+    description: The pushed image's digest, sha256:...
+    required: true
+  release-id:
+    description: <service>/<short sha>/<environment>/<run number>, the same ID the release.published event carried.
+    required: true
+  deployment:
+    description: The Deployment that runs the image.
+    required: true
+  namespace:
+    description: The Deployment's namespace.
+    required: false
+    default: default
+  container:
+    description: >-
+      Optional. A container of the Deployment that gets the release ID in its
+      environment (release-id-env), for an app that returns X-Release-ID.
+    required: false
+    default: ""
+  release-id-env:
+    description: The environment variable the container gets the release ID in.
+    required: false
+    default: RELEASE_ID
+  label-prefix:
+    description: The mybuilds instance's MYBUILDS_LABEL_PREFIX; the release ID is written to <prefix>/release-id.
+    required: false
+    default: mybuilds.brendanmanley.com
+  branch:
+    description: The GitOps repository's branch that Argo CD syncs.
+    required: false
+    default: main
+  mode:
+    description: >-
+      push commits straight to the branch. pull-request opens a pull request
+      and squash-merges it, for a branch that requires one.
+    required: false
+    default: pull-request
+  subject:
+    description: The commit subject. Defaults to "Deploy <service> sha-<source sha>".
+    required: false
+    default: ""
+  pr-body:
+    description: pull-request mode. The pull request's description; a default names the image and the run.
+    required: false
+    default: ""
+  skip-superseded:
+    description: true skips the promotion, and reports gitops.superseded, when the source branch has a newer commit.
+    required: false
+    default: "true"
+  before-commit:
+    description: >-
+      Optional bash run in the GitOps checkout after the digest is pinned and
+      before the commit, for other files that change with the release. Every
+      change it makes is committed. DIGEST, RELEASE_ID, IMAGE and
+      GITOPS_PATH are set.
+    required: false
+    default: ""
+
+outputs:
+  event:
+    description: gitops.updated, gitops.superseded, or empty when nothing changed. Pass it to the report action's type.
+    value: ${{ steps.check.outputs.event || steps.bump.outputs.event }}
+  gitops-repository:
+    description: The GitOps repository, for the report action.
+    value: ${{ inputs.repository }}
+  gitops-sha:
+    description: The GitOps commit on the branch, when the event is gitops.updated.
+    value: ${{ steps.bump.outputs.gitops-sha }}
+  superseded-by:
+    description: The newer source commit, when the event is gitops.superseded.
+    value: ${{ steps.check.outputs.superseded-by }}
+  pull-request:
+    description: pull-request mode. The merged pull request's URL.
+    value: ${{ steps.bump.outputs.pull-request }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check for a newer commit
+      id: check
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        SKIP_SUPERSEDED: ${{ inputs.skip-superseded }}
+      run: |
+        set -euo pipefail
+        if [ "${SKIP_SUPERSEDED}" != "true" ]; then
+          exit 0
+        fi
+        latest="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_REF_NAME}" --jq .sha)"
+        if [ -z "${latest}" ]; then
+          echo "::error::Could not read the latest commit of ${GITHUB_REPOSITORY} ${GITHUB_REF_NAME}"
+          exit 1
+        fi
+        if [ "${latest}" != "${GITHUB_SHA}" ]; then
+          echo "Skipping superseded release ${GITHUB_SHA}; ${GITHUB_REF_NAME} is now ${latest}"
+          {
+            echo "event=gitops.superseded"
+            echo "superseded-by=${latest}"
+          } >> "${GITHUB_OUTPUT}"
+        fi
+
+    - name: Check out ${{ inputs.repository }}
+      if: steps.check.outputs.event == ''
+      uses: actions/checkout@v4
+      with:
+        repository: ${{ inputs.repository }}
+        ref: ${{ inputs.branch }}
+        token: ${{ inputs.token }}
+        path: .mybuilds-gitops
+
+    - name: Pin ${{ inputs.image }} and promote
+      id: bump
+      if: steps.check.outputs.event == ''
+      shell: bash
+      working-directory: .mybuilds-gitops
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        GITOPS_REPOSITORY: ${{ inputs.repository }}
+        GITOPS_PATH: ${{ inputs.path }}
+        GITOPS_BRANCH: ${{ inputs.branch }}
+        IMAGE: ${{ inputs.image }}
+        DIGEST: ${{ inputs.digest }}
+        RELEASE_ID: ${{ inputs.release-id }}
+        DEPLOYMENT: ${{ inputs.deployment }}
+        NAMESPACE: ${{ inputs.namespace }}
+        CONTAINER: ${{ inputs.container }}
+        RELEASE_ID_ENV: ${{ inputs.release-id-env }}
+        LABEL_PREFIX: ${{ inputs.label-prefix }}
+        MODE: ${{ inputs.mode }}
+        SUBJECT: ${{ inputs.subject }}
+        PR_BODY: ${{ inputs.pr-body }}
+        BEFORE_COMMIT: ${{ inputs.before-commit }}
+      run: bash "${GITHUB_ACTION_PATH}/bump.sh"

@@ -38,6 +38,7 @@ internal/httpapi       health, read API, SSE stream, ingestion routes, static fi
 internal/fixtures      sample releases and the recorded release replayed in fixture mode
 web/                   React + TypeScript frontend (Vite); dist/ is embedded into the binary
 worker/                Cloudflare Worker: the ingestion buffer's receiver
+actions/               GitHub Actions for tracked repositories: report, bump-gitops
 docs/ingestion.md      the three ingestion contracts
 docs/runtime.md        the runtime watch and the Rollout stage
 docs/verification.md   the verifier and the Verify stage
@@ -45,6 +46,7 @@ docs/config-releases.md config releases: GitOps commits no CI run made
 docs/replay.md         the timeline endpoint and replay
 docs/self-tracking.md  how mybuilds tracks its own releases
 docs/buffer.md         the off-cluster ingestion buffer: Worker, SQS, consumer
+docs/actions.md        reporting and promoting from another repository's release workflow
 demo/                  standalone UI prototype
 ```
 
@@ -196,6 +198,16 @@ git tag -a v1.11.0 <merge commit> -m "mybuilds 1.11.0"
 git push origin v1.11.0
 ```
 
+Other repositories use the actions in `actions/` as `@v1`
+([docs/actions.md](docs/actions.md)). `v1` is a moving tag on the newest
+1.x release; move it with the version tag once a release with an action
+change has run its own workflow successfully:
+
+```bash
+git tag -f v1 v1.15.0
+git push -f origin v1
+```
+
 ## Tests
 
 ```bash
@@ -217,13 +229,14 @@ it), then runs `gofmt`, `go vet` and the tests on every pull request. On `main` 
 against it, pushes `linux/amd64` and `linux/arm64` to
 `ghcr.io/spicyhek/mybuilds` and records the digest.
 
-The `bump-gitops` job then promotes that digest the same way personal-site
-does: it pins it in `homelab-infra/k8s/apps/mybuilds/kustomization.yml`,
+The `bump-gitops` job then promotes that digest with the
+[`bump-gitops` action](docs/actions.md), run from the commit being
+released: it pins it in `homelab-infra/k8s/apps/mybuilds/kustomization.yml`,
 rewrites `release-patch.yml` with the release ID, opens a pull request and
 squash-merges it as `Deploy mybuilds sha-...` with a `Release-Id:` trailer,
 and Argo CD syncs it. It needs the `INFRA_REPO_TOKEN` Actions secret, a
 fine-grained token limited to `homelab-infra` with `contents: write` and
 `pull-requests: write`. A run whose commit is no longer the head of `main`
-skips the promotion, and until the manifests exist on `homelab-infra` main the
-job only warns, so pushes before the first deploy publish an image without
-promoting it.
+skips the promotion and reports it as superseded. CI also runs
+`actions/bump-gitops/test.sh`, the tests of the action's kustomization
+edits.
