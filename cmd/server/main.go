@@ -21,6 +21,7 @@ import (
 
 	"github.com/spicyhek/mybuilds"
 	"github.com/spicyhek/mybuilds/internal/config"
+	"github.com/spicyhek/mybuilds/internal/doctor"
 	"github.com/spicyhek/mybuilds/internal/fixtures"
 	"github.com/spicyhek/mybuilds/internal/httpapi"
 	"github.com/spicyhek/mybuilds/internal/ingest"
@@ -38,6 +39,9 @@ import (
 var version = mybuilds.Version
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "doctor" {
+		os.Exit(doctorCommand(os.Args[2:], os.Stdout, os.Stderr))
+	}
 	if err := run(); err != nil {
 		slog.Error("server exited", "error", err)
 		os.Exit(1)
@@ -145,7 +149,7 @@ func run() error {
 		logger.Info("queue consumer starting", "queue", cfg.SQSQueueURL)
 	}
 
-	watcher := startRuntimeWatch(ctx, cfg, logger, svcs, store, projector, hub)
+	watcher, watchOff := startRuntimeWatch(ctx, cfg, logger, svcs, store, projector, hub)
 
 	// GitHub sends no webhook per step; the poller reads running jobs'
 	// steps from the REST API.
@@ -230,6 +234,31 @@ func run() error {
 	}
 	metricsMux := http.NewServeMux()
 	metricsMux.Handle("GET /metrics", promhttp.Handler())
+	// On the internal listener only: the report names secrets that are
+	// missing and why senders are rejected.
+	metricsMux.Handle("GET /doctor", doctor.Handler(func(ctx context.Context) doctor.Report {
+		o := doctor.Options{
+			Version:     version,
+			ReleaseID:   cfg.ReleaseID,
+			Fixtures:    cfg.Fixtures,
+			LabelPrefix: cfg.LabelPrefix,
+			Services:    svcs,
+			Store:       store,
+			Ingest:      ingester.Status,
+			WatchOff:    watchOff,
+			Verifier:    cfg.Verifier != "off" && !cfg.Fixtures,
+			JobPoller:   cfg.JobPoller != "off" && cfg.GitHubToken != "" && !cfg.Fixtures,
+			Queue:       cfg.SQSQueueURL != "" && !cfg.Fixtures,
+		}
+		if watcher != nil {
+			o.Watch = watcher
+		}
+		// Fixture mode's service map names real sites; leave them be.
+		if !cfg.Fixtures {
+			o.Prober = verifier.Checker{UserAgent: "mybuilds-doctor/" + version}
+		}
+		return doctor.Run(ctx, o)
+	}))
 	metricsServer := &http.Server{
 		Addr:              cfg.MetricsListen,
 		Handler:           metricsMux,
@@ -279,15 +308,18 @@ func run() error {
 // running in a cluster (plan section 8.4). Outside one, or in fixture mode,
 // releases stop at Reconcile.
 func startRuntimeWatch(ctx context.Context, cfg config.Config, logger *slog.Logger, svcs services.Map,
-	store *storage.Store, projector *releases.Projector, hub *httpapi.Hub) *kube.Watcher {
+	store *storage.Store, projector *releases.Projector, hub *httpapi.Hub) (*kube.Watcher, string) {
 	if cfg.RuntimeWatch == "off" || cfg.Fixtures {
 		logger.Info("runtime watch disabled", "setting", cfg.RuntimeWatch, "fixtures", cfg.Fixtures)
-		return nil
+		if cfg.Fixtures {
+			return nil, "off in fixture mode"
+		}
+		return nil, "off (MYBUILDS_RUNTIME_WATCH=off)"
 	}
 	restConfig, err := rest.InClusterConfig()
 	if err != nil {
 		logger.Info("runtime watch disabled: not running in a cluster", "reason", err.Error())
-		return nil
+		return nil, "off: not running in a cluster"
 	}
 	restConfig.UserAgent = "mybuilds/" + version
 	watcher, err := kube.New(kube.Options{
@@ -302,14 +334,14 @@ func startRuntimeWatch(ctx context.Context, cfg config.Config, logger *slog.Logg
 	})
 	if err != nil {
 		logger.Error("runtime watch disabled", "error", err)
-		return nil
+		return nil, "off: " + err.Error()
 	}
 	go func() {
 		if err := watcher.Run(ctx); err != nil {
 			logger.Error("runtime watch stopped", "error", err)
 		}
 	}()
-	return watcher
+	return watcher, ""
 }
 
 // loadServices reads the service map. Fixture mode without a map file uses

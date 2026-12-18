@@ -5,7 +5,16 @@ mybuilds follows [Semantic Versioning](https://semver.org/); README.md (Versioni
 rules to the merged pull requests in order, and are not tagged. Until 1.11.0 the build reported its image tag
 (`sha-...`) as its version.
 
-## 1.16.0 (unreleased)
+## 1.17.0 (unreleased)
+
+- `mybuilds doctor` ([docs/doctor.md](docs/doctor.md)) checks each connection a release depends on and says which one is
+  missing and what to change: the ingestion secrets and senders rejected for a wrong one, each repository's webhook
+  (runs and jobs), the release workflow's reports, Argo CD notifications and whether they match releases, the runtime
+  watch's access to each namespace and each workload's label and release-ID annotation, and each service's health
+  check, requested once. The server serves the report at `GET /doctor` on the metrics listener only; the subcommand
+  prints it and exits 1 when a check fails. The chart's install notes point to it (chart 0.2.0).
+
+## 1.16.0 (2026-12-17)
 
 - A Helm chart, `charts/mybuilds` ([README](charts/mybuilds/README.md)), published to
   `oci://ghcr.io/spicyhek/charts/mybuilds`, installs mybuilds with Helm or as an Argo CD Application. The service map,
