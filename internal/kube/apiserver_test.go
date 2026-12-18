@@ -149,6 +149,16 @@ func TestWatcherThroughTheAPI(t *testing.T) {
 				case <-time.After(20 * time.Millisecond):
 				}
 			}
+			st := w.Status()
+			if !st.Started || len(st.Namespaces) != 1 || !st.Namespaces[0].Synced || st.Namespaces[0].Error != "" {
+				t.Errorf("status %+v, want default synced without errors", st)
+			}
+			if got := w.Deployment("default", "personal-site"); !got.Found || got.ReleaseID != "personal-site/x/production/12" {
+				t.Errorf("Deployment(personal-site) = %+v, want found with its release ID", got)
+			}
+			if got := w.Deployment("default", "other"); got.Found {
+				t.Errorf("Deployment(other) = %+v, want not found", got)
+			}
 			fake.mu.Lock()
 			defer fake.mu.Unlock()
 			for _, s := range fake.selectors {
@@ -157,5 +167,48 @@ func TestWatcherThroughTheAPI(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestWatcherReportsForbiddenNamespaces checks that missing RBAC, which the
+// informers only retry and log, reaches Status for mybuilds doctor.
+func TestWatcherReportsForbiddenNamespaces(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		json.NewEncoder(w).Encode(metav1.Status{TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"},
+			Status: metav1.StatusFailure, Code: http.StatusForbidden, Reason: metav1.StatusReasonForbidden,
+			Message: `deployments.apps is forbidden: User "system:serviceaccount:mybuilds:mybuilds" cannot list resource "deployments"`})
+	}))
+	defer srv.Close()
+
+	h := newHarness(t)
+	w, err := New(Options{Config: &rest.Config{Host: srv.URL}, Services: h.w.opts.Services, Store: h.store,
+		Projector: h.projector, Logger: discardLogger(), Now: func() time.Time { return at(0) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := w.Status(); st.Started {
+		t.Errorf("status before Run %+v, want not started", st)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { w.Run(ctx); close(done) }()
+	defer func() { cancel(); <-done }()
+
+	deadline := time.After(10 * time.Second)
+	for {
+		st := w.Status()
+		if len(st.Namespaces) == 1 && st.Namespaces[0].Error != "" {
+			if ns := st.Namespaces[0]; ns.Synced || !strings.Contains(ns.Error, "forbidden") || st.SyncedAt != nil {
+				t.Errorf("status %+v, want default unsynced with the forbidden error", st)
+			}
+			return
+		}
+		select {
+		case <-deadline:
+			t.Fatalf("no error reported: %+v", st)
+		case <-time.After(20 * time.Millisecond):
+		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -99,6 +100,10 @@ type Watcher struct {
 	observed *prometheus.CounterVec
 	synced   prometheus.Gauge
 	syncedAt atomic.Pointer[time.Time]
+
+	// mu guards namespaces, which Run fills and Status reads.
+	mu         sync.Mutex
+	namespaces map[string]*namespaceWatch
 }
 
 // labels returns the label and annotation keys of the configured prefix.
@@ -173,7 +178,10 @@ func (w *Watcher) Run(ctx context.Context) error {
 	selector := func(o *metav1.ListOptions) { o.LabelSelector = w.labels().Selector() }
 
 	var informers []cache.SharedIndexInformer
+	watches := map[string]*namespaceWatch{}
 	for _, ns := range namespaces {
+		nw := &namespaceWatch{}
+		watches[ns] = nw
 		sources := []struct {
 			client   cache.Getter
 			resource string
@@ -195,6 +203,18 @@ func (w *Watcher) Run(ctx context.Context) error {
 			}); err != nil {
 				return err
 			}
+			// Kept for mybuilds doctor: a list or watch error, such as
+			// missing RBAC, is otherwise only logged.
+			if err := inf.SetWatchErrorHandlerWithContext(func(ctx context.Context, r *cache.Reflector, err error) {
+				w.watchError(nw, src.resource, err)
+				cache.DefaultWatchErrorHandler(ctx, r, err)
+			}); err != nil {
+				return err
+			}
+			nw.informers = append(nw.informers, inf)
+			if src.resource == "deployments" {
+				nw.deployments = inf
+			}
 			if _, err := inf.AddEventHandler(cache.ResourceEventHandlerFuncs{
 				AddFunc:    func(obj any) { w.enqueue(ctx, obj, false) },
 				UpdateFunc: func(_, obj any) { w.enqueue(ctx, obj, false) },
@@ -210,6 +230,10 @@ func (w *Watcher) Run(ctx context.Context) error {
 			informers = append(informers, inf)
 		}
 	}
+
+	w.mu.Lock()
+	w.namespaces = watches
+	w.mu.Unlock()
 
 	recorded := make(chan struct{})
 	go func() {

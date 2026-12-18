@@ -444,3 +444,39 @@ func TestCIEventValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestStatusCountsEachOutcome(t *testing.T) {
+	e := newEnv(t, ingest.Secrets{GitHubWebhook: githubSecret, CIEvents: ciSecret})
+	ds := loadDeliveries(t, "personal-site-11")
+	gh, ci, argo := ds[0], ds[3], ds[11]
+
+	e.send(t, gh)
+	e.send(t, gh) // a duplicate is still accepted: the connection works
+	for range 2 {
+		req := request(ci)
+		req.Header.Set("X-Mybuilds-Signature-256", verify.Sign("wrong", ci.Body))
+		e.ingester.Handler(ci.Provider).ServeHTTP(httptest.NewRecorder(), req)
+	}
+	other := gh
+	other.Headers = map[string]string{"X-GitHub-Event": "workflow_run", "X-GitHub-Delivery": "other-1"}
+	other.Body = bytes.Replace(gh.Body, []byte(`.github/workflows/release.yml`), []byte(`.github/workflows/lint.yml`), 1)
+	e.send(t, other)
+	e.send(t, argo)
+
+	st := e.ingester.Status()
+	g := st[events.ProviderGitHub]
+	if !g.Configured || g.Accepted != 2 || g.Ignored != 1 || g.Rejected != 0 || g.LastAccepted == nil {
+		t.Errorf("github status %+v, want configured, 2 accepted, 1 ignored", g)
+	}
+	if len(g.Reasons) != 1 || !strings.Contains(g.Reasons[0].Reason, "lint.yml") {
+		t.Errorf("github reasons %+v, want the ignored workflow", g.Reasons)
+	}
+	c := st[events.ProviderCI]
+	if c.Rejected != 2 || len(c.Reasons) != 1 || c.Reasons[0].Status != http.StatusUnauthorized || c.Reasons[0].Count != 2 {
+		t.Errorf("ci status %+v, want one 401 reason counted twice", c)
+	}
+	a := st[events.ProviderArgoCD]
+	if a.Configured || a.Rejected != 1 || a.Reasons[0].Status != http.StatusServiceUnavailable {
+		t.Errorf("argocd status %+v, want unconfigured with one 503", a)
+	}
+}

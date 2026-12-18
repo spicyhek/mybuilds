@@ -76,6 +76,7 @@ type Ingester struct {
 
 	results          *prometheus.CounterVec
 	projectionErrors prometheus.Counter
+	status           *statusBook
 }
 
 // New returns an Ingester.
@@ -103,6 +104,7 @@ func New(o Options) *Ingester {
 	if in.now == nil {
 		in.now = time.Now
 	}
+	in.status = newStatusBook(o.Secrets, in.now().UTC())
 	if o.Registerer != nil {
 		o.Registerer.MustRegister(in.results, in.projectionErrors)
 	}
@@ -152,6 +154,7 @@ func (in *Ingester) Ingest(ctx context.Context, provider string, header http.Hea
 			}
 		}
 		in.results.WithLabelValues(provider, outcome).Inc()
+		in.status.record(provider, res, err, in.now().UTC())
 	}()
 
 	now := in.now().UTC()

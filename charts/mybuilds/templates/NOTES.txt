@@ -21,3 +21,6 @@ Next steps (charts/mybuilds/README.md in the mybuilds repository):
   3. Subscribe each service's Argo CD Application to the mybuilds notifications.
   4. Label each workload {{ .Values.labelPrefix }}/managed=true.
   5. Report releases with spicyhek/mybuilds/actions/report@v1.
+
+Then ask mybuilds which connection is still missing:
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "mybuilds.fullname" . }} -c mybuilds -- /mybuilds doctor

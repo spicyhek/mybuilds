@@ -48,6 +48,7 @@ docs/replay.md         the timeline endpoint and replay
 docs/self-tracking.md  how mybuilds tracks its own releases
 docs/buffer.md         the off-cluster ingestion buffer: Worker, SQS, consumer
 docs/actions.md        reporting and promoting from another repository's release workflow
+docs/doctor.md         mybuilds doctor: which connection is missing
 demo/                  standalone UI prototype
 ```
 
@@ -87,6 +88,8 @@ or as an Argo CD Application, from `oci://ghcr.io/spicyhek/charts/mybuilds`.
 Its README covers the values and connecting your services: the ingest
 Secret, GitHub webhooks, Argo CD Notifications, workload labels and the
 release workflow actions ([`docs/actions.md`](docs/actions.md)).
+`mybuilds doctor` then says which of those connections is missing
+([`docs/doctor.md`](docs/doctor.md)).
 
 ## Run locally
 
@@ -161,6 +164,7 @@ serves production, screenshots and the CI smoke test.
 | `POST /api/v1/ci-events` | CI-signed `release.published`, `gitops.updated`, `gitops.superseded` |
 | `POST /hooks/argocd` | Argo CD Notifications |
 | `GET /metrics` | Prometheus metrics, on the metrics listener only |
+| `GET /doctor` | Which connections work and which is missing, as text or JSON (`?format=json`), on the metrics listener only. See [`docs/doctor.md`](docs/doctor.md) |
 | `GET /*` | Frontend, with `index.html` fallback for client-side routes |
 
 API responses are built from an explicit allowlist of fields; internal IDs

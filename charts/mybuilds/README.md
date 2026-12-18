@@ -165,9 +165,20 @@ read from the environment variable `bump-gitops` sets, for the Verify stage.
 
 ## Check it
 
-Open the UI and push a commit to a tracked repository. Its release appears
-at once and moves through Source, Build, Publish, GitOps, Reconcile,
-Rollout and Verify. A stage that stays `unknown` points at its connection:
+Ask mybuilds which connections work:
+
+```bash
+kubectl -n mybuilds exec deploy/mybuilds -c mybuilds -- /mybuilds doctor
+```
+
+It checks the ingest Secret, each repository's webhook deliveries, the
+workflow reports, Argo CD notifications, the runtime watch's access and
+labels, and each service's health check, and says what to change for each
+one that is missing ([`docs/doctor.md`](../../docs/doctor.md)).
+
+Then push a commit to a tracked repository. Its release appears at once
+and moves through Source, Build, Publish, GitOps, Reconcile, Rollout and
+Verify. A stage that stays `unknown` points at its connection:
 
 | Stage stays unknown | Look at |
 | --- | --- |
