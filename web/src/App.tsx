@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { fetchMeta, type Meta, type Release } from "./api";
-import { GitHubIcon, MoonIcon, SunIcon } from "./components/Icons";
+import { ChevronDownIcon, GitHubIcon, MoonIcon, SunIcon } from "./components/Icons";
 import { Player } from "./components/Player";
 import { ReplayPlayer } from "./components/ReplayPlayer";
 import { ReleaseDetails } from "./components/ReleaseDetails";
@@ -194,6 +194,9 @@ interface PipelinesProps {
   onPlaying: (r: Release | null) => void;
 }
 
+/** Rows the homepage's recent list shows at first, and adds per "Load more". */
+const RECENT_PAGE = 15;
+
 /** The homepage: the player over the most recent releases. */
 function Pipelines({ live, meta, services, now, onPlaying }: PipelinesProps) {
   const { releases, error, lastTouched, loadDetail } = live;
@@ -203,10 +206,14 @@ function Pipelines({ live, meta, services, now, onPlaying }: PipelinesProps) {
   // replays it; nothing plays on its own.
   const [replay, setReplay] = useState<string | null>(null);
 
+  // How many rows the recent list shows; "Load more" adds a page at a time.
+  const [limit, setLimit] = useState(RECENT_PAGE);
+
   const visible = useMemo(
     () => releases.filter((r) => !service || r.service === service),
     [releases, service],
   );
+  const shown = useMemo(() => visible.slice(0, limit), [visible, limit]);
 
   // The player follows the most recently touched release until the user
   // picks one; a running release wins over an idle one.
@@ -278,7 +285,14 @@ function Pipelines({ live, meta, services, now, onPlaying }: PipelinesProps) {
           </a>
           <span className="spacer" />
           <div className="filters">
-            <select aria-label="Filter by service" value={service} onChange={(e) => setService(e.target.value)}>
+            <select
+              aria-label="Filter by service"
+              value={service}
+              onChange={(e) => {
+                setService(e.target.value);
+                setLimit(RECENT_PAGE);
+              }}
+            >
               <option value="">All services</option>
               {services.map((s) => (
                 <option key={s}>{s}</option>
@@ -288,7 +302,7 @@ function Pipelines({ live, meta, services, now, onPlaying }: PipelinesProps) {
         </div>
         <ReleaseTable
           label="Recent releases"
-          releases={visible}
+          releases={shown}
           now={now}
           selected={playing?.release_id}
           empty="No releases yet."
@@ -304,6 +318,14 @@ function Pipelines({ live, meta, services, now, onPlaying }: PipelinesProps) {
             setReplay(r && r.status !== "running" ? id : null);
           }}
         />
+        {visible.length > shown.length && (
+          <div className="more more-quiet">
+            <button type="button" className="more-text" onClick={() => setLimit((n) => n + RECENT_PAGE)}>
+              Load more
+              <ChevronDownIcon />
+            </button>
+          </div>
+        )}
       </section>
     </>
   );
