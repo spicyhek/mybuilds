@@ -41,7 +41,7 @@ spec:
   source:
     repoURL: ghcr.io/spicyhek/charts
     chart: mybuilds
-    targetRevision: 0.2.1
+    targetRevision: 0.2.2
     helm:
       valuesObject:
         labelPrefix: mybuilds.example.org
@@ -86,7 +86,7 @@ stringData:
 Without Argo CD:
 
 ```bash
-helm install mybuilds oci://ghcr.io/spicyhek/charts/mybuilds --version 0.2.1 \
+helm install mybuilds oci://ghcr.io/spicyhek/charts/mybuilds --version 0.2.2 \
   --namespace mybuilds --create-namespace --values my-values.yaml
 ```
 

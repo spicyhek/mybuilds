@@ -191,8 +191,11 @@ func (p *Projector) runtime(ctx context.Context, svc services.Service, r Release
 		// Rule 2 (plan section 8.7): the bump's own commit was never
 		// synced, because Argo CD applied a newer commit that contains it.
 		rev, found, err := p.adoption(ctx, svc, r, syncs)
-		if err != nil || !found {
+		if err != nil {
 			return nil, nil, err
+		}
+		if !found {
+			return p.skippedBy(ctx, svc, r, syncs)
 		}
 		start, end, _ = RuntimeWindow(syncs, rev)
 		rt.Revision = rev
@@ -285,12 +288,7 @@ func (p *Projector) adoption(ctx context.Context, svc services.Service, x Releas
 			return "", false, nil
 		}
 	}
-	var gitopsAt *time.Time
-	for _, st := range x.Stages {
-		if st.Key == "gitops" && st.State == StateSucceeded {
-			gitopsAt = st.CompletedAt
-		}
-	}
+	gitopsAt := gitopsCompletedAt(x)
 	if gitopsAt == nil {
 		return "", false, nil
 	}
@@ -317,6 +315,63 @@ func (p *Projector) adoption(ctx context.Context, svc services.Service, x Releas
 		}
 	}
 	return "", false, nil
+}
+
+// skippedBy closes out an application release whose own GitOps commit was
+// never synced and was not adopted: it finds the first sync of a later
+// application release's GitOps commit, one whose gitops.updated came after
+// this release's. Argo CD syncs the branch head, so once it has synced a
+// later bump it will never sync this one. The runtime it returns names that
+// commit, starts at its sync and carries the sync's notifications, so the
+// replay shows the release ending there. It is nil while there is no such
+// sync.
+func (p *Projector) skippedBy(ctx context.Context, svc services.Service, r Release, syncs []Sync) (*Runtime, []events.Event, error) {
+	gitopsAt := gitopsCompletedAt(r)
+	if gitopsAt == nil {
+		return nil, nil, nil
+	}
+	for _, s := range syncs {
+		// A later bump's commit is made after this release's
+		// gitops.updated, so its sync cannot start long before it.
+		if s.Start.Before(gitopsAt.Add(-adoptionGrace)) {
+			continue
+		}
+		ids, err := p.store.ReleasesWithRevision(ctx, s.Revision)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, id := range ids {
+			if id == r.ReleaseID {
+				continue
+			}
+			x, err := p.firstPass(ctx, id, svc)
+			if err != nil {
+				return nil, nil, err
+			}
+			if x == nil || x.Environment != r.Environment || x.GitOpsSHA != s.Revision {
+				continue
+			}
+			if at := gitopsCompletedAt(*x); at == nil || !at.After(*gitopsAt) {
+				continue
+			}
+			extra, err := p.store.AppSyncEvents(ctx, svc.ArgoCDApplication, s.Revision)
+			if err != nil {
+				return nil, nil, err
+			}
+			return &Runtime{Start: s.Start, SkippedBy: s.Revision}, extra, nil
+		}
+	}
+	return nil, nil, nil
+}
+
+// gitopsCompletedAt is when a release's GitOps stage succeeded, or nil.
+func gitopsCompletedAt(r Release) *time.Time {
+	for _, st := range r.Stages {
+		if st.Key == "gitops" && st.State == StateSucceeded {
+			return st.CompletedAt
+		}
+	}
+	return nil
 }
 
 // newReplicaSetRelease is the release-id annotation of the newest

@@ -138,7 +138,8 @@ func (s *Store) LastDeploymentBefore(ctx context.Context, workload string, t tim
 // UnsyncedReleases returns a service's application releases created since
 // t whose reported GitOps commit has no Argo CD sync. It stays true after a
 // newer commit that carried the bump is adopted, so runtime events keep
-// reaching the release.
+// reaching the release, and it is how a later bump's sync reaches an older
+// release that it closes out as never synced.
 func (s *Store) UnsyncedReleases(ctx context.Context, service string, since time.Time) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT r.release_id FROM releases r
