@@ -238,7 +238,9 @@ func (v *rolloutView) evaluate(digest, artifact string, at time.Time) rolloutRes
 	}
 	res.digest = digest
 
-	if dep != nil {
+	// Until the controller observes the new spec, the conditions are the
+	// previous rollout's: a deadline it missed is not this release's.
+	if dep != nil && dep.ObservedGeneration >= dep.Generation {
 		for _, c := range dep.Conditions {
 			if c.Type == "Progressing" && c.Status == "False" && c.Reason == "ProgressDeadlineExceeded" {
 				res.state = StateFailed

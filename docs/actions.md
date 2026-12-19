@@ -65,19 +65,19 @@ jobs:
       release_id: ${{ steps.release.outputs.id }}
       digest: ${{ steps.push.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # <service>/<short sha>/<environment>/<run number>; mybuilds rejects any other shape.
       - name: Set release ID
         id: release
         run: echo "id=web/${GITHUB_SHA::7}/production/${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Push image
         id: push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           push: true
           tags: ${{ env.IMAGE_NAME }}:sha-${{ github.sha }}
@@ -136,6 +136,33 @@ are most likely to change:
 | `label-prefix` | `mybuilds.brendanmanley.com` | Must match the instance's `MYBUILDS_LABEL_PREFIX`, which is `labelPrefix` in the Helm chart (default `mybuilds`). |
 | `subject` | `Deploy <service> sha-<sha>` | The GitOps commit's subject; in `pull-request` mode the squash commit adds ` (#<number>)`. |
 | `before-commit` | none | Bash run in the GitOps checkout before the commit. |
+
+## GitOps directory in the service's own repository
+
+The GitOps directory can live in the service's repository, such as
+`deploy/`, instead of a separate GitOps repository:
+
+```yaml
+  bump-gitops:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Promote
+        id: bump
+        uses: spicyhek/mybuilds/actions/bump-gitops@v1
+        with:
+          repository: ${{ github.repository }}
+          path: deploy
+          token: ${{ secrets.GITHUB_TOKEN }}
+          # ...the other inputs as above
+```
+
+The job's `GITHUB_TOKEN` pushes the bump, so no other token is needed, and
+a push made with it starts no workflow, so the bump does not release again.
+The bump lands on `main` after the commit it releases: pull before pushing
+the next commit, or the push is rejected.
 
 ## Other files in the same commit
 

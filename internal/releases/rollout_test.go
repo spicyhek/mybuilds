@@ -163,6 +163,27 @@ func TestRolloutRunningShowsReadyCount(t *testing.T) {
 	}
 }
 
+// TestStaleDeadlineIsIgnored covers a release applied to a Deployment whose
+// previous rollout had passed its progress deadline: the first update of the
+// new generation still carries the old condition until the controller
+// observes the new spec. Found by the fresh-cluster test, where the first
+// release replaced a template whose image did not exist yet.
+func TestStaleDeadlineIsIgnored(t *testing.T) {
+	b := &builder{t: t}
+	throughReconcile(b)
+	rb := runtimeBuilder{b}
+	rb.dep(100, events.Deployment{Generation: 58, ObservedGeneration: 57, Replicas: 2, StatusReplicas: 2,
+		UpdatedReplicas: 0, ReadyReplicas: 0, Conditions: progressing("ProgressDeadlineExceeded", 40)})
+	rollingUpdate(rb, testDigest)
+
+	own, rt := window(b, nil)
+	p := projectRuntime(t, own, rt)
+	expect(t, p.Release, R, S, S, S, S, S, S, P)
+	if got := p.Release.Stages[5].FailureReason; got != "" {
+		t.Errorf("rollout failure reason %q, want none", got)
+	}
+}
+
 func TestRolloutFailures(t *testing.T) {
 	cases := []struct {
 		name   string

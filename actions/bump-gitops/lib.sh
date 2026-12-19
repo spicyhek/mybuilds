@@ -74,34 +74,75 @@ pin_digest() {
   mv "${out}" "${file}"
 }
 
-# add_patch file patch
+# add_patch file patch target
 #
-# Lists patch under the kustomization's patches, unless it is listed.
+# Lists patch under the kustomization's patches with target, a selector
+# such as {group: apps, version: v1, kind: Deployment, name: web}. An entry
+# for patch without a target, as earlier versions wrote, gets one.
+#
+# The target, not the patch's own metadata, picks the Deployment: kustomize
+# matches a patch's metadata.namespace before a kustomization-wide
+# namespace: applies, so naming the namespace fails for resources without
+# one, and leaving it out fails for resources that set one. A target
+# matches by kind and name in any namespace.
 add_patch() {
-  local file="$1" patch="$2" out
-  if grep -Eq "^[[:space:]]*-?[[:space:]]*path:[[:space:]]*['\"]?${patch//./\\.}['\"]?[[:space:]]*$" "${file}"; then
-    return 0
-  fi
+  local file="$1" patch="$2" target="$3" out
   if ! grep -q '^patches:' "${file}"; then
     # A file without a trailing newline would join the new key to its last line.
     if [ -s "${file}" ] && [ -n "$(tail -c 1 "${file}")" ]; then
       echo >> "${file}"
     fi
-    printf '\npatches:\n  - path: %s\n' "${patch}" >> "${file}"
+    printf '\npatches:\n  - path: %s\n    target: %s\n' "${patch}" "${target}" >> "${file}"
     return 0
   fi
   out="$(mktemp)"
-  # The new item copies the indentation of the list's first item.
-  awk -v patch="${patch}" '
+  awk -v patch="${patch}" -v target="${target}" '
+    function pad(s) { gsub(/[^ \t]/, " ", s); return s }
+    function emit(line) { buf[++n] = line }
+    function is_patch(line,   v) {
+      v = line
+      sub(/^[ \t]*(- )?[ \t]*path:[ \t]*/, "", v)
+      if (v == line) return 0
+      sub(/[ \t]*$/, "", v); gsub(/^["\047]|["\047]$/, "", v)
+      return v == patch
+    }
+    # True for a line inside the current list item: blank, a comment, or
+    # indented past its dash.
+    function in_item(line) {
+      if (line ~ /^[ \t]*(#.*)?$/) return 1
+      match(line, /^[ \t]*/)
+      return RLENGTH > dash
+    }
+    {
+      # The item listing patch ends here; give it a target if it has none.
+      if (want && !in_item($0)) { if (!has_target) emit(cont "target: " target); want = 0 }
+      if (want && $0 ~ /^[ \t]+target:/) has_target = 1
+    }
+    section && /^[^ \t#-]/ && !/^patches:/ { section = 0 }
+    section && /^[ \t]*- / {
+      match($0, /^[ \t]*/); dash = RLENGTH
+      match($0, /^[ \t]*- /); cont = pad(substr($0, 1, RLENGTH))
+      item_target = ($0 ~ /^[ \t]*- [ \t]*target:/)
+    }
+    section && /^[ \t]+target:/ { item_target = 1 }
+    section && is_patch($0) { found = 1; want = 1; has_target = item_target }
+    # A new entry goes first in the list, indented like the first item.
     pending && $0 !~ /^[ \t]*(#.*)?$/ {
-      item = "  - "
-      if ($0 ~ /^[ \t]*- /) { match($0, /^[ \t]*- /); item = substr($0, 1, RLENGTH) }
-      print item "path: " patch
+      it = "  - "
+      if ($0 ~ /^[ \t]*- /) { match($0, /^[ \t]*- /); it = substr($0, 1, RLENGTH) }
+      at = n + 1; entry = it "path: " patch "\n" pad(it) "target: " target
       pending = 0
     }
-    { print }
-    /^patches:[ \t]*$/ { pending = 1 }
-    END { if (pending) print "  - path: " patch }
+    { emit($0) }
+    /^patches:[ \t]*$/ { section = 1; pending = 1 }
+    END {
+      if (want && !has_target) emit(cont "target: " target)
+      if (!found && pending) emit("  - path: " patch "\n    target: " target)
+      for (i = 1; i <= n; i++) {
+        if (!found && i == at) print entry
+        print buf[i]
+      }
+    }
   ' "${file}" > "${out}"
   mv "${out}" "${file}"
 }

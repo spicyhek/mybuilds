@@ -5,7 +5,21 @@ mybuilds follows [Semantic Versioning](https://semver.org/); README.md (Versioni
 rules to the merged pull requests in order, and are not tagged. Until 1.11.0 the build reported its image tag
 (`sha-...`) as its version.
 
-## 1.17.0 (unreleased)
+## 1.17.1 (unreleased)
+
+Fixes found by installing mybuilds on a fresh cluster from the chart README alone.
+
+- `bump-gitops` lists `release-patch.yml` with a `target` (the Deployment's kind and name), and adds one to an entry
+  written without it. Before, a kustomization with a top-level `namespace:` whose resources omit it failed to build:
+  kustomize matched the patch's own namespace before applying the kustomization's. It also runs `actions/checkout@v7`,
+  as `@v4` ran on the deprecated Node 20.
+- Rollout no longer fails at once with "Progress deadline exceeded" when the previous rollout had passed its deadline:
+  the condition counts only once the Deployment's status reflects the new spec.
+- The chart README creates the namespace and ingest Secret before installing, shows the OCI repository Secret, and
+  pins the current chart version, which CI now checks. `docs/actions.md` covers a GitOps directory in the service's own
+  repository and uses the current action versions. Chart 0.2.1.
+
+## 1.17.0 (2026-12-18)
 
 - `mybuilds doctor` ([docs/doctor.md](docs/doctor.md)) checks each connection a release depends on and says which one is
   missing and what to change: the ingestion secrets and senders rejected for a wrong one, each repository's webhook
