@@ -563,8 +563,9 @@ func TestBumpCarriedByAnotherServicesCommit(t *testing.T) {
 }
 
 // TestOlderBumpIsNotAdopted: two bumps land before Argo CD syncs the newer
-// one, whose pods carry release 13. Release 12 never ran, so it keeps
-// waiting at Reconcile, even when a later config change still carries 13.
+// one, whose pods carry release 13. Release 12 never ran, so it is closed
+// out as never synced, and a later config change that still carries 13 does
+// not adopt it.
 func TestOlderBumpIsNotAdopted(t *testing.T) {
 	h := newHarness(t)
 	g2 := strings.Repeat("2", 40)
@@ -577,8 +578,12 @@ func TestOlderBumpIsNotAdopted(t *testing.T) {
 	h.configSync(strings.Repeat("d", 40), 400, 403)
 	h.rollout("dddddddddd", "14", 400, digestOf('c'))
 
-	if st := stageOf(h.get(r12), "reconcile"); st.State != releases.StatePending {
+	a12 := h.get(r12)
+	if st := stageOf(a12, "reconcile"); st.State != releases.StateSkipped || st.Summary != "Never synced: 3333333 synced after it" {
 		t.Errorf("release 12 reconcile %s (%q)", st.State, st.Summary)
+	}
+	if a12.Status != releases.StateSkipped || stageOf(a12, "rollout").State != releases.StateSkipped {
+		t.Errorf("release 12 %s, rollout %s", a12.Status, stageOf(a12, "rollout").State)
 	}
 	if a := h.get(r13); stageOf(a, "rollout").State != releases.StateSucceeded || a.DeployedWith != "" {
 		t.Errorf("release 13 rollout %s deployed with %q", stageOf(a, "rollout").State, a.DeployedWith)
@@ -610,8 +615,9 @@ func TestHandEditIsFlagged(t *testing.T) {
 	if f := h.get(back).Flag; f != want {
 		t.Errorf("flag %q, want %q", f, want)
 	}
-	// Release 11 never synced its own commit and does not take the rollback.
-	if st := stageOf(h.get(r11), "rollout"); st.State != releases.StatePending {
+	// Release 11 never synced its own commit, as release 12's synced after
+	// it, and does not take the rollback.
+	if st := stageOf(h.get(r11), "rollout"); st.State != releases.StateSkipped {
 		t.Errorf("release 11 rollout %s", st.State)
 	}
 }

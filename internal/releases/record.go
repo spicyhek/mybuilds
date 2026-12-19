@@ -37,12 +37,18 @@ func (p *Projector) RecordedEvents(ctx context.Context, releaseID string) ([]eve
 				from = e.OccurredAt
 			}
 		}
+		// A release closed out by a later bump's sync reads the syncs up to
+		// that one.
+		end := rt.End
+		if rt.SkippedBy != "" {
+			end = &rt.Start
+		}
 		syncs, err := p.store.AppSyncs(ctx, in.svc.ArgoCDApplication)
 		if err != nil {
 			return nil, err
 		}
 		for _, s := range syncs {
-			if s.Start.Before(from.Add(-adoptionGrace)) || (rt.End != nil && s.Start.After(*rt.End)) {
+			if s.Start.Before(from.Add(-adoptionGrace)) || (end != nil && s.Start.After(*end)) {
 				continue
 			}
 			if _, err := rec.AppSyncEvents(ctx, in.svc.ArgoCDApplication, s.Revision); err != nil {

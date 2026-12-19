@@ -86,9 +86,21 @@ application release; the config release shows the same checks. If the newer
 commit is another service's deploy commit, there is no config release and
 only the application release records the sync.
 
-An older bump that was skipped entirely, because a newer bump landed before
-Argo CD synced, never ran: its pods were never started, so it stays waiting at
-Reconcile.
+An older bump that was skipped entirely never ran: a newer bump landed and
+synced first, or Argo CD could not render the older bump's commit and moved on
+to the next one. Argo CD syncs the branch head, so it will never go back to
+that commit. Once a later application release of the same service, whose
+`gitops.updated` came after this release's, has a sync of its own GitOps
+commit, and this release's commit has none and was not adopted as above, the
+release is closed out: Reconcile, Rollout and Verify are skipped, Reconcile
+reads "Never synced: `2222222` synced after it", and the release ends as
+skipped at the start of that sync, the same status as a superseded release.
+Until that later sync arrives, the release waits at Reconcile. The sync
+re-projects the service's releases created in the 24 hours before it; an
+older one is closed out at the next restart, which re-projects history.
+
+Without a workload in the service map, adoption cannot be checked, so a
+release whose own commit was never synced keeps waiting at Reconcile.
 
 ## Hand edits
 

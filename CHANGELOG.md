@@ -5,7 +5,16 @@ mybuilds follows [Semantic Versioning](https://semver.org/); README.md (Versioni
 rules to the merged pull requests in order, and are not tagged. Until 1.11.0 the build reported its image tag
 (`sha-...`) as its version.
 
-## 1.17.1 (unreleased)
+## 1.17.2 (unreleased)
+
+- An application release whose GitOps commit Argo CD never synced, because a later bump's commit synced first, now
+  ends instead of waiting at Reconcile forever. Once a later release of the same service, whose `gitops.updated` came
+  after its own, has a sync of its own commit, and the release was not adopted by a newer commit (deployed together),
+  Reconcile, Rollout and Verify are skipped ("Never synced: `<sha>` synced after it") and the release ends as skipped,
+  like a superseded one. Releases are re-projected at startup, so this also closes out such releases in history
+  ([docs/config-releases.md](docs/config-releases.md)). Chart 0.2.2.
+
+## 1.17.1 (2026-12-18)
 
 Fixes found by installing mybuilds on a fresh cluster from the chart README alone.
 

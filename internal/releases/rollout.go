@@ -34,6 +34,11 @@ type Runtime struct {
 	// before the window, from the last Deployment snapshot.
 	PrevReleaseID string
 	PrevDigest    string
+	// SkippedBy is set for an application release whose own GitOps commit
+	// was never synced nor adopted, once Argo CD synced a later application
+	// release's commit instead: that commit, whose sync starts at Start.
+	// Revision and the window are then empty, and the release ends there.
+	SkippedBy string
 }
 
 // RuntimeWindow returns the runtime window of revision among an

@@ -503,6 +503,15 @@ func (f *fold) result() Projection {
 			// Rule 2: applied as part of a newer commit.
 			reconcile.Summary = fmt.Sprintf("Synced %s, which includes %s", short(revision, 7), short(r.GitOpsSHA, 7))
 		}
+		if rt := f.runtime; rt != nil && rt.SkippedBy != "" && reconcile.State == StatePending {
+			// Argo CD moved past this commit to a later bump's, so it will
+			// never sync it: nothing will reconcile, roll out or verify.
+			for _, key := range []string{"reconcile", "rollout", "verify"} {
+				stages[key].State = StateSkipped
+			}
+			reconcile.CompletedAt = timePtr(rt.Start)
+			reconcile.Summary = fmt.Sprintf("Never synced: %s synced after it", short(rt.SkippedBy, 7))
+		}
 	}
 	rsteps, samples := f.runtimeStages(&r, stages)
 	steps = append(steps, rsteps...)
@@ -524,7 +533,7 @@ func (f *fold) runtimeStages(r *Release, stages map[string]*Stage) ([]Step, []Sa
 	}
 	// Rollout: the workload between this sync and the next (plan section
 	// 8.4). A failed sync applied nothing to roll out.
-	if !r.Superseded && r.GitOpsSHA != "" && f.runtime != nil && stages["reconcile"].State != StateFailed {
+	if !r.Superseded && r.GitOpsSHA != "" && f.runtime != nil && f.runtime.SkippedBy == "" && stages["reconcile"].State != StateFailed {
 		steps = append(steps, f.rollout(rollout, *r, f.runtime)...)
 		r.RuntimeReleaseID = f.runtimeReleaseID
 		if r.Kind == KindConfig && f.runtimeDigest != "" {
@@ -811,7 +820,7 @@ func releaseStatus(r Release) (State, *time.Time) {
 		return StateFailed, completed
 	case anyDegraded:
 		return StateDegraded, completed
-	case r.Superseded:
+	case r.Superseded, skippedAtReconcile(r):
 		return StateSkipped, completed
 	case allDone:
 		return StateSucceeded, completed
@@ -823,6 +832,19 @@ func releaseStatus(r Release) (State, *time.Time) {
 		return StateUnknown, nil
 	}
 	return StateRunning, nil
+}
+
+// skippedAtReconcile reports whether a release ended before Reconcile with
+// nothing deployed, as an application release whose GitOps commit Argo CD
+// never synced because it synced a later bump's. A failure earlier in the
+// pipeline also skips Reconcile, but it fails the release first.
+func skippedAtReconcile(r Release) bool {
+	for _, st := range r.Stages {
+		if st.Key == "reconcile" {
+			return st.State == StateSkipped
+		}
+	}
+	return false
 }
 
 // numberSteps gives steps their positions within each stage and attempt, in
