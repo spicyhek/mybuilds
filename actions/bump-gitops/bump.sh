@@ -37,7 +37,7 @@ dir="${GITOPS_PATH%/}"
 kustomization="$(kustomization_file "${dir}")" || fail "${GITOPS_REPOSITORY} has no kustomization in ${dir} on ${GITOPS_BRANCH}"
 pin_digest "${kustomization}" "${IMAGE}" "${DIGEST}" ||
   fail "${kustomization} has no images entry named ${IMAGE}; add one (name: ${IMAGE}) before the first release"
-add_patch "${kustomization}" release-patch.yml
+add_patch "${kustomization}" release-patch.yml "{group: apps, version: v1, kind: Deployment, name: ${DEPLOYMENT}}"
 write_release_patch "${dir}/release-patch.yml"
 
 if [ -n "${BEFORE_COMMIT}" ]; then

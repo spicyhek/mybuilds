@@ -127,7 +127,7 @@ runs:
 
     - name: Check out ${{ inputs.repository }}
       if: steps.check.outputs.event == ''
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         repository: ${{ inputs.repository }}
         ref: ${{ inputs.branch }}

@@ -7,10 +7,10 @@ description: >-
 type: application
 # The chart's own version. Bump it with every change to the chart; CI
 # publishes each new version once.
-version: 0.2.0
+version: 0.2.1
 # The mybuilds version the chart runs by default, the image tag. CI checks
 # that it matches VERSION.
-appVersion: "1.17.0"
+appVersion: "1.17.1"
 kubeVersion: ">=1.29.0-0"
 home: https://github.com/spicyhek/mybuilds
 sources:

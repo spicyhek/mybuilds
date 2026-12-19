@@ -107,6 +107,14 @@ jobs:
             echo "::error::${chart}/Chart.yaml appVersion ${app_version} is not VERSION $(cat VERSION)"
             exit 1
           fi
+          # The README's install examples pin the current chart version.
+          version="$(sed -n 's/^version: *//p' "${chart}/Chart.yaml")"
+          for pin in "targetRevision: ${version}" "--version ${version}"; do
+            if ! grep -qF -- "${pin}" "${chart}/README.md"; then
+              echo "::error::${chart}/README.md does not pin chart ${version} (${pin})"
+              exit 1
+            fi
+          done
           go install github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0
           for values in "" "${chart}"/ci/*-values.yaml; do
             args=()

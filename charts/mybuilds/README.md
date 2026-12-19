@@ -17,14 +17,15 @@ workflow ([Connect your services](#connect-your-services)).
   service.
 - GitHub Actions release workflows that push an image and bump the GitOps
   repository.
-- A public HTTPS route to mybuilds: GitHub, Argo CD and your workflows send
-  it events.
+- A public HTTPS route to mybuilds: GitHub and your workflows send it
+  events. Argo CD can use the public URL or the in-cluster Service.
 - A volume for the SQLite database (1 Gi by default).
 
 ## Install with Argo CD
 
-The chart is published to GHCR as an OCI artifact. One Application installs
-it:
+The chart is published to GHCR as an OCI artifact. Create the namespace and
+the ingest Secret first ([step 1](#1-the-ingest-secret)), so mybuilds starts
+with them. Then one Application installs the chart:
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -40,7 +41,7 @@ spec:
   source:
     repoURL: ghcr.io/spicyhek/charts
     chart: mybuilds
-    targetRevision: 0.1.0
+    targetRevision: 0.2.1
     helm:
       valuesObject:
         labelPrefix: mybuilds.example.org
@@ -66,14 +67,26 @@ spec:
     syncOptions: [CreateNamespace=true]
 ```
 
-Argo CD needs the registry declared once as a Helm OCI repository (a
-Secret labeled `argocd.argoproj.io/secret-type: repository` with
-`type: helm`, `url: ghcr.io/spicyhek/charts` and `enableOCI: "true"`).
+Argo CD needs the registry declared once as a Helm OCI repository:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ghcr-charts
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+stringData:
+  type: helm
+  url: ghcr.io/spicyhek/charts
+  enableOCI: "true"
+```
 
 Without Argo CD:
 
 ```bash
-helm install mybuilds oci://ghcr.io/spicyhek/charts/mybuilds --version 0.1.0 \
+helm install mybuilds oci://ghcr.io/spicyhek/charts/mybuilds --version 0.2.1 \
   --namespace mybuilds --create-namespace --values my-values.yaml
 ```
 
@@ -103,10 +116,11 @@ A changed service map restarts the pod, which reads the map at startup.
 ### 1. The ingest Secret
 
 mybuilds checks every event it receives. Create the Secret in mybuilds'
-namespace with any of these keys; an endpoint whose key is missing answers
-`503`:
+namespace, before installing, with any of these keys; an endpoint whose key
+is missing answers `503`:
 
 ```bash
+kubectl create namespace mybuilds
 kubectl -n mybuilds create secret generic mybuilds-ingest \
   --from-literal=MYBUILDS_GITHUB_WEBHOOK_SECRET="$(openssl rand -hex 32)" \
   --from-literal=MYBUILDS_CI_EVENT_SECRET="$(openssl rand -hex 32)" \
